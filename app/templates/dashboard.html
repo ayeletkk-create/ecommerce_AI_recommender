@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AI Recommender{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+<!-- KPI Cards -->
+<div class="kpi-row">
+    <div class="kpi-card">
+        <div class="label">Average Order Value</div>
+        <div class="value">{{ order_stats['avg_order_value']|round(2)|brl }}</div>
+        <div class="sub">{{ order_stats['total_orders']|int }} total orders</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Total Revenue</div>
+        <div class="value">{{ order_stats['total_revenue']|round(0)|brl }}</div>
+        <div class="sub">{{ customer_count|int }} customers</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Avg CLV (90-day)</div>
+        <div class="value">R${{ clv_summary['avg_clv_90d'] }}</div>
+        <div class="sub">{{ clv_summary['repeat_customers'] }} repeat customers ({{ clv_summary['repeat_rate'] }}%)</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Active Customer Rate</div>
+        <div class="value">{{ clv_summary['pct_alive_above_50'] }}%</div>
+        <div class="sub">P(alive) > 50% — BG/NBD model</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Avg Delivery Time</div>
+        <div class="value">{{ order_stats['avg_delivery_days']|round(1) }} days</div>
+        <div class="sub">Average across all orders</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Co-Purchase Rules</div>
+        <div class="value">{{ rules_count }}</div>
+        <div class="sub">FP-Growth association rules found</div>
+    </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3>Monthly Revenue & AOV Trend</h3>
+        <div id="chart-trend"></div>
+    </div>
+    <div class="chart-card">
+        <h3>Customer Segments (K-Means, K={{ model_info['best_k'] }})</h3>
+        <div id="chart-clusters"></div>
+    </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3>P(alive) Distribution (BG/NBD)</h3>
+        <div id="chart-alive"></div>
+    </div>
+    <div class="chart-card">
+        <h3>Orders by State (Top 10)</h3>
+        <div id="chart-states"></div>
+    </div>
+</div>
+
+<!-- Cluster Profiles Table -->
+<div class="info-card">
+    <h3>Cluster Profiles</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Segment</th>
+                <th>Customers</th>
+                <th>Avg Recency (days)</th>
+                <th>Avg Frequency</th>
+                <th>Avg Monetary (R$)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for _, row in cluster_summary.iterrows() %}
+            <tr>
+                <td><span class="badge badge-blue">{{ row['name'] }}</span></td>
+                <td>{{ row['size'] }}</td>
+                <td>{{ row['avg_recency']|round(0)|int }}</td>
+                <td>{{ row['avg_frequency']|round(1) }}</td>
+                <td>{{ row['avg_monetary']|round(2)|brl }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Top Bundles Table -->
+<div class="info-card">
+    <h3>Top Co-Purchased Product Pairs</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Product 1 (Category)</th>
+                <th>Product 2 (Category)</th>
+                <th>Co-occurrences</th>
+                <th>Lift</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for b in top_bundles %}
+            <tr>
+                <td>{{ b['category_1'] }}</td>
+                <td>{{ b['category_2'] }}</td>
+                <td>{{ b['co_count'] }}</td>
+                <td>{{ b['lift'] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+// Monthly trend (dual axis)
+(function() {
+    var data = {{ trend_chart|safe }};
+    if (data.labels.length > 0) {
+        Plotly.newPlot('chart-trend', [
+            {x: data.labels, y: data.revenue, type: 'bar', name: 'Revenue (R$)', marker: {color: '#0984e3'}},
+            {x: data.labels, y: data.aov, type: 'scatter', mode: 'lines+markers', name: 'AOV (R$)', yaxis: 'y2', line: {color: '#d63031', width: 2}}
+        ], {
+            margin: {t: 10, b: 40, l: 60, r: 60},
+            yaxis: {title: 'Revenue (R$)'},
+            yaxis2: {title: 'AOV (R$)', overlaying: 'y', side: 'right'},
+            legend: {x: 0, y: 1.15, orientation: 'h'},
+            height: 320
+        }, {responsive: true});
+    }
+})();
+
+// Cluster pie chart
+(function() {
+    var data = {{ cluster_chart|safe }};
+    Plotly.newPlot('chart-clusters', [{
+        labels: data.labels, values: data.values, type: 'pie',
+        hole: 0.4, textinfo: 'label+percent',
+        marker: {colors: ['#0984e3', '#00b894', '#fdcb6e', '#d63031', '#6c5ce7', '#e17055', '#00cec9']}
+    }], {margin: {t: 10, b: 10, l: 10, r: 10}, height: 320, showlegend: false}, {responsive: true});
+})();
+
+// P(alive) histogram
+(function() {
+    var data = {{ alive_dist|safe }};
+    Plotly.newPlot('chart-alive', [{
+        x: data.labels, y: data.values, type: 'bar',
+        marker: {color: data.labels.map(function(l) {
+            var pct = parseInt(l);
+            return pct >= 70 ? '#00b894' : pct >= 40 ? '#fdcb6e' : '#d63031';
+        })}
+    }], {
+        margin: {t: 10, b: 40, l: 60, r: 20},
+        xaxis: {title: 'P(alive) Range'},
+        yaxis: {title: 'Customers'},
+        height: 320
+    }, {responsive: true});
+})();
+
+// Orders by state
+(function() {
+    var data = {{ state_chart|safe }};
+    if (data.labels.length > 0) {
+        Plotly.newPlot('chart-states', [{
+            x: data.labels, y: data.values, type: 'bar',
+            marker: {color: '#6c5ce7'}
+        }], {
+            margin: {t: 10, b: 40, l: 60, r: 20},
+            xaxis: {title: 'State'},
+            yaxis: {title: 'Orders'},
+            height: 320
+        }, {responsive: true});
+    }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Customer Profiles — AI Recommender{% endblock %}
+{% block content %}
+<h1>Customer Profiles</h1>
+
+<!-- Customer Selector -->
+<div class="info-card">
+    <h3>Select a Customer</h3>
+    <div class="search-bar">
+        <select id="customer-select" onchange="if(this.value) window.location='/customers?customer_id='+this.value">
+            <option value="">-- Choose a repeat customer (top 200 by orders) --</option>
+            {% for c in customers %}
+            <option value="{{ c['customer_unique_id'] }}" {% if c['customer_unique_id'] == selected_id %}selected{% endif %}>
+                {{ c['customer_unique_id'][:16] }}... — {{ c['orders_count'] }} orders — R${{ "%.2f"|format(c['total_spend']) }} — {{ c['top_category'] }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
+
+{% if profile %}
+<!-- Customer Info -->
+<div class="kpi-row">
+    <div class="kpi-card">
+        <div class="label">Total Spend</div>
+        <div class="value">{{ profile['total_spend']|brl }}</div>
+        <div class="sub">{{ profile['orders_count'] }} orders</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Avg Order Value</div>
+        <div class="value">{{ profile['avg_order_value']|brl }}</div>
+        <div class="sub">Top: {{ profile['top_category'] }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">P(alive)</div>
+        <div class="value">
+            {% if profile.get('p_alive') is not none %}
+                {% if profile['p_alive'] > 0.7 %}
+                <span style="color: #00b894;">{{ (profile['p_alive'] * 100)|round(1) }}%</span>
+                {% elif profile['p_alive'] > 0.4 %}
+                <span style="color: #fdcb6e;">{{ (profile['p_alive'] * 100)|round(1) }}%</span>
+                {% else %}
+                <span style="color: #d63031;">{{ (profile['p_alive'] * 100)|round(1) }}%</span>
+                {% endif %}
+            {% else %}
+            N/A
+            {% endif %}
+        </div>
+        <div class="sub">BG/NBD alive probability</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Cluster</div>
+        <div class="value" style="font-size: 1.2rem;">
+            {% if profile.get('cluster_name') %}
+            <span class="badge badge-blue">{{ profile['cluster_name'] }}</span>
+            {% else %}
+            N/A
+            {% endif %}
+        </div>
+        <div class="sub">Segment #{{ profile.get('cluster_id', '-') }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Predicted CLV (90d)</div>
+        <div class="value">
+            {% if profile.get('predicted_clv_90d') %}
+            R${{ profile['predicted_clv_90d'] }}
+            {% else %}
+            N/A
+            {% endif %}
+        </div>
+        <div class="sub">
+            {% if profile.get('predicted_purchases_90d') %}
+            ~{{ profile['predicted_purchases_90d'] }} expected purchases
+            {% endif %}
+        </div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Customer Tenure</div>
+        <div class="value">{{ profile['customer_tenure_days'] }} days</div>
+        <div class="sub">Last purchase: {{ profile['days_since_last_purchase'] }} days ago</div>
+    </div>
+</div>
+
+<!-- Charts + Tables -->
+<div class="chart-grid">
+    <!-- Category Preferences -->
+    <div class="chart-card">
+        <h3>Category Preferences</h3>
+        <div id="chart-categories"></div>
+    </div>
+
+    <!-- P(alive) Gauge -->
+    <div class="chart-card">
+        <h3>Activity Probability</h3>
+        <div id="chart-gauge"></div>
+    </div>
+</div>
+
+<!-- Purchase History -->
+{% if profile.get('orders') %}
+<div class="info-card">
+    <h3>Purchase History (Recent {{ profile['orders']|length }})</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Order ID</th>
+                <th>Date</th>
+                <th>Total</th>
+                <th>Items</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for o in profile['orders'] %}
+            <tr>
+                <td>{{ o['order_id'][:16] }}...</td>
+                <td>{{ o['purchase_ts'] }}</td>
+                <td>{{ o['order_total']|brl }}</td>
+                <td>{{ o['items_count'] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- Personalized Recommendations -->
+{% if recommendations %}
+<div class="info-card">
+    <h3>Personalized Recommendations</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Product ID</th>
+                <th>Category</th>
+                <th>Source</th>
+                <th>Lift</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in recommendations %}
+            <tr>
+                <td>{{ r['product_id'][:20] }}...</td>
+                <td>{{ r.get('category', 'unknown') }}</td>
+                <td>
+                    {% if r.get('source') == 'association_rule' %}
+                    <span class="badge badge-green">Rule</span>
+                    {% else %}
+                    <span class="badge badge-blue">Co-occur</span>
+                    {% endif %}
+                </td>
+                <td>{{ r['lift'] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% elif selected_id %}
+<div class="info-card">
+    <p>Customer not found in the database.</p>
+</div>
+{% endif %}
+
+<script>
+// Category preferences pie chart
+(function() {
+    var data = {{ category_chart|safe }};
+    if (data.labels && data.labels.length > 0) {
+        Plotly.newPlot('chart-categories', [{
+            labels: data.labels, values: data.values, type: 'pie',
+            hole: 0.35, textinfo: 'label+percent',
+            marker: {colors: ['#0984e3', '#00b894', '#fdcb6e', '#d63031', '#6c5ce7', '#e17055', '#00cec9', '#636e72']}
+        }], {margin: {t: 10, b: 10, l: 10, r: 10}, height: 300, showlegend: false}, {responsive: true});
+    }
+})();
+
+// P(alive) gauge
+(function() {
+    {% if profile and profile.get('p_alive') is not none %}
+    var pAlive = {{ profile['p_alive'] }};
+    Plotly.newPlot('chart-gauge', [{
+        type: 'indicator', mode: 'gauge+number',
+        value: pAlive * 100,
+        number: {suffix: '%'},
+        gauge: {
+            axis: {range: [0, 100]},
+            bar: {color: pAlive > 0.7 ? '#00b894' : pAlive > 0.4 ? '#fdcb6e' : '#d63031'},
+            steps: [
+                {range: [0, 40], color: '#ffeaea'},
+                {range: [40, 70], color: '#fff8e1'},
+                {range: [70, 100], color: '#e8f5e9'}
+            ]
+        }
+    }], {margin: {t: 30, b: 10, l: 30, r: 30}, height: 300}, {responsive: true});
+    {% endif %}
+})();
+</script>
+{% endblock %}

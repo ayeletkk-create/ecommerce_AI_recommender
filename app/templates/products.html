@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Product Recommendations — AI Recommender{% endblock %}
+{% block content %}
+<h1>Product Recommendations</h1>
+
+<!-- Product Selector -->
+<div class="info-card">
+    <h3>Select a Product</h3>
+    <div class="search-bar">
+        <select id="product-select" onchange="if(this.value) window.location='/products?product_id='+this.value">
+            <option value="">-- Choose a product (top 200 by sales) --</option>
+            {% for p in products %}
+            <option value="{{ p['product_id'] }}" {% if p['product_id'] == selected_id %}selected{% endif %}>
+                {{ p['category'] }} — {{ p['orders_count'] }} orders — R${{ "%.2f"|format(p['avg_price']) }} ({{ p['product_id'][:12] }}...)
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
+
+{% if product_info %}
+<!-- Product Info Card -->
+<div class="info-card">
+    <h3>Product Details</h3>
+    <div class="kpi-row">
+        <div class="kpi-card">
+            <div class="label">Category</div>
+            <div class="value" style="font-size: 1.2rem;">{{ product_info['category'] }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Orders</div>
+            <div class="value">{{ product_info['orders_count'] }}</div>
+            <div class="sub">{{ product_info['buyers_count'] }} unique buyers</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Avg Price</div>
+            <div class="value">{{ product_info['avg_price']|brl }}</div>
+            <div class="sub">{{ product_info['min_price']|brl }} – {{ product_info['max_price']|brl }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="label">Total Revenue</div>
+            <div class="value">{{ product_info['revenue_total']|brl }}</div>
+            <div class="sub">{{ product_info['items_sold'] }} items sold</div>
+        </div>
+    </div>
+</div>
+
+<!-- Recommendations -->
+{% if recommendations %}
+<div class="chart-grid">
+    <div class="info-card">
+        <h3>Recommended Products ({{ recommendations|length }})</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Product ID</th>
+                    <th>Category</th>
+                    <th>Source</th>
+                    <th>Lift</th>
+                    <th>Confidence</th>
+                    <th>Orders</th>
+                    <th>Avg Price</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in recommendations %}
+                <tr>
+                    <td>{{ r['product_id'][:16] }}...</td>
+                    <td>{{ r.get('category', 'unknown') }}</td>
+                    <td>
+                        {% if r['source'] == 'association_rule' %}
+                        <span class="badge badge-green">Rule</span>
+                        {% else %}
+                        <span class="badge badge-blue">Co-occur</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ r['lift'] }}</td>
+                    <td>{{ r.get('confidence', '-') }}</td>
+                    <td>{{ r.get('orders_count', '-') }}</td>
+                    <td>{% if r.get('avg_price') %}{{ r['avg_price']|brl }}{% else %}-{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="chart-card">
+        <h3>Recommendation Lift Scores</h3>
+        <div id="chart-recs"></div>
+    </div>
+</div>
+{% else %}
+<div class="info-card">
+    <p>No co-purchase recommendations found for this product. This product may not appear in multi-item orders frequently enough.</p>
+</div>
+{% endif %}
+
+{% elif selected_id %}
+<div class="info-card">
+    <p>Product not found in the database.</p>
+</div>
+{% endif %}
+
+<script>
+(function() {
+    var data = {{ rec_chart|safe }};
+    if (data.labels && data.labels.length > 0) {
+        var colors = data.sources.map(function(s) {
+            return s === 'association_rule' ? '#00b894' : '#0984e3';
+        });
+        Plotly.newPlot('chart-recs', [{
+            y: data.labels, x: data.lifts, type: 'bar', orientation: 'h',
+            marker: {color: colors},
+            text: data.lifts.map(function(v) { return v.toFixed(1); }),
+            textposition: 'outside'
+        }], {
+            margin: {t: 10, b: 40, l: 140, r: 40},
+            xaxis: {title: 'Lift Score'},
+            height: 320
+        }, {responsive: true});
+    }
+})();
+</script>
+{% endblock %}

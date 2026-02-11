@@ -1,0 +1,396 @@
+{% extends "base.html" %}
+{% block title %}Marketplace Analytics — AI Recommender{% endblock %}
+{% block content %}
+<h1>Marketplace Analytics</h1>
+<div class="page-intro">
+    This page is designed for the <strong>marketplace operator</strong> — the team managing the platform itself, not individual sellers. Here you'll find insights on <strong>seller health</strong> (concentration risk, retention rates), <strong>category trends</strong> (what's growing, what's declining), <strong>logistics performance</strong> (delivery bottlenecks by state), and <strong>geographic opportunities</strong> (where AOV is highest). Use this data to make strategic decisions about seller recruitment, logistics investment, and category expansion.
+</div>
+
+<!-- KPI Row 1: Marketplace -->
+<div class="kpi-row">
+    <div class="kpi-card">
+        <div class="label">Total GMV<span class="tip">?<span class="tip-text">Gross Merchandise Value — the total revenue flowing through the marketplace. This is the top-line metric to track marketplace health and growth trajectory.</span></span></div>
+        <div class="value">{{ mkpi['total_gmv']|brl }}</div>
+        <div class="sub">{{ mkpi['total_orders']|int }} orders</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Average Order Value<span class="tip">?<span class="tip-text">Average revenue per order across the entire marketplace. Higher AOV means more commission per transaction. Increasing AOV through cross-sell recommendations is the primary goal of this system.</span></span></div>
+        <div class="value">{{ mkpi['avg_order_value']|brl }}</div>
+        <div class="sub">{{ mkpi['total_customers']|int }} customers</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Avg Delivery<span class="tip">?<span class="tip-text">Average days from purchase to delivery across all states. Delivery speed directly impacts customer satisfaction and repeat purchase rates. See the delivery chart below to identify problem states.</span></span></div>
+        <div class="value">{{ mkpi['avg_delivery_days'] }} days</div>
+        <div class="sub">All orders average</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Total Sellers<span class="tip">?<span class="tip-text">Total registered sellers on the platform. "Active" sellers (10+ orders) are a better health indicator — inactive sellers inflate the count without contributing revenue.</span></span></div>
+        <div class="value">{{ skpi['total_sellers']|int }}</div>
+        <div class="sub">{{ skpi['active_sellers']|int }} with 10+ orders</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Top Sellers (100+)<span class="tip">?<span class="tip-text">Sellers with 100+ orders — the backbone of the marketplace. Losing even one of these sellers would significantly impact GMV. Prioritize their retention and satisfaction.</span></span></div>
+        <div class="value">{{ skpi['top_sellers']|int }}</div>
+        <div class="sub">Avg rev: {{ skpi['avg_seller_revenue']|brl }}</div>
+    </div>
+    <div class="kpi-card kpi-alert">
+        <div class="label">Revenue Concentration<span class="tip">?<span class="tip-text">What percentage of total revenue comes from the top 10% of sellers. High concentration (>60%) is a risk — losing a few top sellers could cripple the marketplace. Diversify by recruiting more mid-tier sellers.</span></span></div>
+        <div class="value">{{ concentration['top10_pct'] }}%</div>
+        <div class="sub">Top 10% sellers = {{ concentration['top10_pct'] }}% revenue</div>
+    </div>
+</div>
+
+<!-- Charts Row 1: GMV Trend + Seller Concentration -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3 class="h-tip">Monthly GMV & AOV Trend<span class="tip">?<span class="tip-text">Blue bars = monthly GMV, red line = AOV trend. Look for divergences: rising GMV with flat AOV means growth from volume (new customers). Rising AOV with flat GMV means higher-value orders (upselling success).</span></span></h3>
+        <div id="chart-monthly"></div>
+    </div>
+    <div class="chart-card">
+        <h3 class="h-tip">Revenue by Seller Decile<span class="tip">?<span class="tip-text">D1 = top 10% of sellers, D10 = bottom 10%. A steep drop-off from D1 to D2 signals dangerous concentration. Healthy marketplaces have a more gradual decline. Invest in mid-tier seller growth programs.</span></span></h3>
+        <div id="chart-concentration"></div>
+    </div>
+</div>
+
+<!-- Charts Row 2: Category Growth + Decline -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3 class="h-tip">Fastest Growing Categories<span class="tip">?<span class="tip-text">Categories with highest revenue growth (2018 vs earlier). These represent market demand shifts — recruit more sellers in these categories, increase inventory, and create dedicated marketing campaigns.</span></span></h3>
+        <div id="chart-growth"></div>
+    </div>
+    <div class="chart-card">
+        <h3 class="h-tip">Declining Categories<span class="tip">?<span class="tip-text">Categories losing revenue over time. Investigate root causes: is it a market trend (DVD decline) or a marketplace issue (sellers leaving, poor selection)? For market trends, reallocate resources. For marketplace issues, improve seller support.</span></span></h3>
+        <div id="chart-decline"></div>
+    </div>
+</div>
+
+<!-- Charts Row 3: Delivery + Geo AOV -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3 class="h-tip">Delivery Time by State (days)<span class="tip">?<span class="tip-text">Orange bars = average delivery days, red dotted line = P90 (90th percentile — worst 10% of deliveries). States with high P90 have inconsistent delivery, frustrating customers. Consider regional fulfillment centers or logistics partnerships.</span></span></h3>
+        <div id="chart-delivery"></div>
+    </div>
+    <div class="chart-card">
+        <h3 class="h-tip">AOV by State<span class="tip">?<span class="tip-text">Average order value by customer state. Green = high AOV (above R$180), yellow = medium. States with high AOV but low order volume are untapped markets — customers there spend more per order, so acquiring new customers is extra valuable.</span></span></h3>
+        <div id="chart-geo"></div>
+    </div>
+</div>
+
+<!-- Charts Row 4: Top Categories + Seller Tenure -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3 class="h-tip">Top 10 Categories by Revenue<span class="tip">?<span class="tip-text">Revenue share of the top 10 categories. These drive the majority of GMV. Ensure deep seller coverage and competitive pricing in these categories to defend market position.</span></span></h3>
+        <div id="chart-topcats"></div>
+    </div>
+    <div class="chart-card">
+        <h3 class="h-tip">Seller Retention by Tenure<span class="tip">?<span class="tip-text">Blue bars = number of sellers at each tenure level, green line = average orders per seller. Sellers who survive past 6 months generate dramatically more orders. The biggest drop-off is in the first 3 months — focus onboarding improvements there.</span></span></h3>
+        <div id="chart-tenure"></div>
+    </div>
+</div>
+
+<!-- Seller Tenure Table -->
+<div class="info-card">
+    <h3 class="h-tip">Seller Retention Analysis<span class="tip">?<span class="tip-text">Seller churn breakdown by tenure. "Critical" sellers (1 month) generate only 1.7 orders before leaving. A seller who stays 12+ months generates 95x more. Every percentage point improvement in early retention compounds into massive GMV growth.</span></span></h3>
+    <div class="guide"><strong>How to use:</strong> Focus on the <strong>"Critical" and "High" risk</strong> rows — these are sellers who leave early. Compare their avg orders with long-tenure sellers to quantify the cost of churn. Build an <strong>onboarding program</strong> targeting the first 3 months: dedicated account managers, promotional visibility boosts, and early success milestones to keep sellers engaged.</div>
+    <table>
+        <thead>
+            <tr>
+                <th>Seller Tenure</th>
+                <th>Sellers</th>
+                <th>Avg Orders</th>
+                <th>Risk Level<span class="tip">?<span class="tip-text">Churn risk level based on tenure. Critical = most sellers leave within this window. Prioritize onboarding support, early success programs, and proactive outreach during the first 3 months.</span></span></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in tenure %}
+            <tr>
+                <td><strong>{{ t['tenure'] }}</strong></td>
+                <td>{{ t['sellers']|int }}</td>
+                <td>{{ t['avg_orders'] }}</td>
+                <td>
+                    {% if t['tenure'] == '1 month' %}
+                    <span class="badge badge-red">Critical</span>
+                    {% elif t['tenure'] == '2-3 months' %}
+                    <span class="badge badge-yellow">High</span>
+                    {% elif t['tenure'] == '4-6 months' %}
+                    <span class="badge badge-yellow">Medium</span>
+                    {% else %}
+                    <span class="badge badge-green">Low</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Category Growth Table -->
+<div class="chart-grid">
+    <div class="info-card">
+        <h3 class="h-tip">Growing Categories (Opportunity)<span class="tip">?<span class="tip-text">Categories with the highest revenue growth rate. Action: recruit sellers in these categories, create promotional campaigns, and ensure adequate product selection to capture increasing demand.</span></span></h3>
+        <div class="guide"><strong>How to use:</strong> These categories show increasing demand. <strong>Recruit new sellers</strong> in these areas, negotiate exclusive deals, and allocate marketing budget to accelerate growth. Click any category to explore its product recommendations.</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Revenue (before 2018)</th>
+                    <th>Revenue (2018+)</th>
+                    <th>Growth</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in cat_growth['growing'][:10] %}
+                <tr>
+                    <td><a href="/products?category={{ g['category'] }}">{{ g['category'] }}</a></td>
+                    <td>{{ g['rev_before']|brl }}</td>
+                    <td>{{ g['rev_after']|brl }}</td>
+                    <td><span class="badge badge-green">+{{ g['growth_pct'] }}%</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="info-card">
+        <h3 class="h-tip">Declining Categories (Risk)<span class="tip">?<span class="tip-text">Categories losing revenue. Some reflect market trends (e.g., DVD decline is irreversible). Others may signal marketplace problems — check if sellers are leaving or if competitors have better pricing.</span></span></h3>
+        <div class="guide"><strong>How to use:</strong> Distinguish between <strong>market trends</strong> (DVD, tablets = irreversible decline) and <strong>fixable problems</strong> (sellers leaving, poor pricing). For fixable categories, investigate seller count and pricing. For market trends, reallocate resources to growing categories.</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Revenue (before 2018)</th>
+                    <th>Revenue (2018+)</th>
+                    <th>Change</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in cat_growth['declining'][:10] %}
+                <tr>
+                    <td><a href="/products?category={{ d['category'] }}">{{ d['category'] }}</a></td>
+                    <td>{{ d['rev_before']|brl }}</td>
+                    <td>{{ d['rev_after']|brl }}</td>
+                    <td><span class="badge badge-red">{{ d['growth_pct'] }}%</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Delivery Table -->
+<div class="info-card">
+    <h3 class="h-tip">Delivery Performance by State<span class="tip">?<span class="tip-text">States ranked by average delivery time (slowest first). P90 shows the delivery time for the worst 10% of orders. "Slow" states (20+ days) represent logistics bottlenecks — consider regional distribution centers or carrier partnerships.</span></span></h3>
+    <div class="guide"><strong>How to use:</strong> States are sorted slowest-first. Focus on <strong>red "Slow" states</strong> — these have delivery times 2x the national average, likely hurting customer satisfaction and repeat rates. Compare the Avg vs P90 columns: a big gap means <strong>inconsistent delivery</strong> (some orders arrive fast, others very late), which frustrates customers more than consistently slow service. Consider <strong>regional fulfillment hubs</strong> or carrier partnerships for the worst-performing states.</div>
+    <table>
+        <thead>
+            <tr>
+                <th>State</th>
+                <th>Orders</th>
+                <th>Avg Delivery (days)</th>
+                <th>P90 Delivery (days)<span class="tip">?<span class="tip-text">90th percentile — 90% of orders arrive faster than this. A large gap between Avg and P90 indicates inconsistent delivery, which frustrates customers more than consistently slow delivery.</span></span></th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in delivery %}
+            <tr>
+                <td><strong>{{ d['state'] }}</strong></td>
+                <td>{{ d['orders']|int }}</td>
+                <td>{{ d['avg_days'] }}</td>
+                <td>{{ d['p90_days'] }}</td>
+                <td>
+                    {% if d['avg_days'] >= 20 %}
+                    <span class="badge badge-red">Slow</span>
+                    {% elif d['avg_days'] >= 15 %}
+                    <span class="badge badge-yellow">Fair</span>
+                    {% else %}
+                    <span class="badge badge-green">Fast</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Geo AOV Table -->
+<div class="info-card">
+    <h3 class="h-tip">Geographic Performance<span class="tip">?<span class="tip-text">Revenue and AOV breakdown by state. States with high AOV but low customer count are prime targets for expansion — each new customer there is worth more. States with high volume but low AOV may benefit from cross-sell and bundle promotions.</span></span></h3>
+    <div class="guide"><strong>How to use:</strong> Look for the <strong>high-AOV, low-volume</strong> combination — these are underserved markets where each new customer is worth more. States with <strong>green AOV badges (R$180+)</strong> are premium markets. For high-volume, low-AOV states (like SP), focus on <strong>cross-sell and bundling</strong> to increase average spend. For low-volume, high-AOV states, invest in <strong>customer acquisition</strong>.</div>
+    <table>
+        <thead>
+            <tr>
+                <th>State</th>
+                <th>Customers</th>
+                <th>Orders</th>
+                <th>Revenue</th>
+                <th>AOV<span class="tip">?<span class="tip-text">Average Order Value by state. Green = above R$180 (high-value market), yellow = R$150-180. States with lower AOV may need different product mix or pricing strategy.</span></span></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for g in geo_aov %}
+            <tr>
+                <td><strong>{{ g['state'] }}</strong></td>
+                <td>{{ g['customers']|int }}</td>
+                <td>{{ g['orders']|int }}</td>
+                <td>{{ g['revenue']|brl }}</td>
+                <td>
+                    {% if g['aov'] >= 180 %}
+                    <span class="badge badge-green">{{ g['aov']|brl }}</span>
+                    {% elif g['aov'] >= 150 %}
+                    <span class="badge badge-yellow">{{ g['aov']|brl }}</span>
+                    {% else %}
+                    {{ g['aov']|brl }}
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+// Monthly GMV + AOV
+(function() {
+    var data = {{ monthly_chart|safe }};
+    if (data.labels.length > 0) {
+        Plotly.newPlot('chart-monthly', [
+            {x: data.labels, y: data.gmv, type: 'bar', name: 'GMV (R$)', marker: {color: '#0984e3'}},
+            {x: data.labels, y: data.aov, type: 'scatter', mode: 'lines+markers', name: 'AOV (R$)', yaxis: 'y2', line: {color: '#d63031', width: 2}}
+        ], {
+            margin: {t: 10, b: 40, l: 70, r: 70},
+            yaxis: {title: 'GMV (R$)'},
+            yaxis2: {title: 'AOV (R$)', overlaying: 'y', side: 'right'},
+            legend: {x: 0, y: 1.15, orientation: 'h'},
+            height: 340
+        }, {responsive: true});
+    }
+})();
+
+// Seller concentration by decile
+(function() {
+    var data = {{ concentration_chart|safe }};
+    if (data.labels.length > 0) {
+        var colors = data.labels.map(function(l, i) {
+            return i === 0 ? '#d63031' : i < 3 ? '#e17055' : '#0984e3';
+        });
+        Plotly.newPlot('chart-concentration', [{
+            x: data.labels, y: data.values, type: 'bar',
+            marker: {color: colors},
+            text: data.sellers.map(function(s) { return s + ' sellers'; }),
+            textposition: 'outside'
+        }], {
+            margin: {t: 10, b: 40, l: 70, r: 20},
+            yaxis: {title: 'Revenue (R$)'},
+            xaxis: {title: 'Seller Decile (D1 = Top 10%)'},
+            height: 340
+        }, {responsive: true});
+    }
+})();
+
+// Growing categories
+(function() {
+    var data = {{ growth_chart|safe }};
+    if (data.labels.length > 0) {
+        Plotly.newPlot('chart-growth', [{
+            y: data.labels.reverse(), x: data.values.reverse(), type: 'bar', orientation: 'h',
+            marker: {color: '#00b894'},
+            text: data.values.map(function(v) { return '+' + v + '%'; }),
+            textposition: 'outside'
+        }], {
+            margin: {t: 10, b: 40, l: 220, r: 70},
+            xaxis: {title: 'Growth %'},
+            height: 380
+        }, {responsive: true});
+    }
+})();
+
+// Declining categories
+(function() {
+    var data = {{ decline_chart|safe }};
+    if (data.labels.length > 0) {
+        Plotly.newPlot('chart-decline', [{
+            y: data.labels.reverse(), x: data.values.reverse(), type: 'bar', orientation: 'h',
+            marker: {color: '#d63031'},
+            text: data.values.map(function(v) { return v + '%'; }),
+            textposition: 'outside'
+        }], {
+            margin: {t: 10, b: 40, l: 220, r: 70},
+            xaxis: {title: 'Change %'},
+            height: 380
+        }, {responsive: true});
+    }
+})();
+
+// Delivery by state
+(function() {
+    var data = {{ delivery_chart|safe }};
+    if (data.labels.length > 0) {
+        Plotly.newPlot('chart-delivery', [
+            {x: data.labels, y: data.avg, type: 'bar', name: 'Avg Days', marker: {color: '#e17055'}},
+            {x: data.labels, y: data.p90, type: 'scatter', mode: 'lines+markers', name: 'P90 Days', line: {color: '#d63031', width: 2, dash: 'dot'}}
+        ], {
+            margin: {t: 10, b: 40, l: 50, r: 20},
+            yaxis: {title: 'Days'},
+            legend: {x: 0, y: 1.15, orientation: 'h'},
+            height: 340
+        }, {responsive: true});
+    }
+})();
+
+// Geo AOV
+(function() {
+    var data = {{ geo_chart|safe }};
+    if (data.labels.length > 0) {
+        var colors = data.aov.map(function(v) {
+            return v >= 180 ? '#00b894' : v >= 150 ? '#fdcb6e' : '#0984e3';
+        });
+        Plotly.newPlot('chart-geo', [{
+            x: data.labels, y: data.aov, type: 'bar',
+            marker: {color: colors},
+            text: data.aov.map(function(v) { return 'R$' + v.toFixed(0); }),
+            textposition: 'outside'
+        }], {
+            margin: {t: 10, b: 40, l: 50, r: 20},
+            yaxis: {title: 'AOV (R$)'},
+            height: 340
+        }, {responsive: true});
+    }
+})();
+
+// Top categories
+(function() {
+    var data = {{ top_cats_chart|safe }};
+    if (data.labels.length > 0) {
+        Plotly.newPlot('chart-topcats', [{
+            y: data.labels.slice().reverse(),
+            x: data.revenue.slice().reverse(),
+            type: 'bar', orientation: 'h',
+            marker: {color: '#6c5ce7'},
+            text: data.pct.slice().reverse().map(function(v) { return v + '%'; }),
+            textposition: 'outside'
+        }], {
+            margin: {t: 10, b: 40, l: 180, r: 60},
+            xaxis: {title: 'Revenue (R$)'},
+            height: 380
+        }, {responsive: true});
+    }
+})();
+
+// Seller tenure
+(function() {
+    var data = {{ tenure_chart|safe }};
+    if (data.labels.length > 0) {
+        Plotly.newPlot('chart-tenure', [
+            {x: data.labels, y: data.sellers, type: 'bar', name: 'Sellers', marker: {color: '#0984e3'}},
+            {x: data.labels, y: data.avg_orders, type: 'scatter', mode: 'lines+markers', name: 'Avg Orders', yaxis: 'y2', line: {color: '#00b894', width: 3}}
+        ], {
+            margin: {t: 10, b: 40, l: 60, r: 60},
+            yaxis: {title: 'Sellers'},
+            yaxis2: {title: 'Avg Orders', overlaying: 'y', side: 'right'},
+            legend: {x: 0, y: 1.15, orientation: 'h'},
+            height: 340
+        }, {responsive: true});
+    }
+})();
+</script>
+{% endblock %}

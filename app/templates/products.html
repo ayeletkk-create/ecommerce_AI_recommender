@@ -1,72 +1,45 @@
 {% extends "base.html" %}
-{% block title %}Product Recommendations — AI Recommender{% endblock %}
+{% block title %}Category Recommendations — AI Recommender{% endblock %}
 {% block content %}
-<h1>Product Recommendations</h1>
+<h1>Category Recommendations</h1>
+<div class="page-intro">
+    Explore <strong>cross-sell opportunities</strong> between product categories. Select a category below to discover which other categories customers buy together. The system uses two detection methods: <strong>FP-Growth rules</strong> (statistically validated patterns) and <strong>co-occurrence analysis</strong> (frequency-based). Start by selecting a category, then drill down into specific products for granular recommendations.
+</div>
 
-<!-- Product Selector -->
+<!-- Category Selector -->
 <div class="info-card">
-    <h3>Select a Product</h3>
+    <h3 class="h-tip">Select a Category<span class="tip">?<span class="tip-text">Choose a product category to see which other categories are frequently bought together. Use these insights to create cross-sell promotions, email campaigns, or "you might also like" sections.</span></span></h3>
     <div class="search-bar">
-        <select id="product-select" onchange="if(this.value) window.location='/products?product_id='+this.value">
-            <option value="">-- Choose a product (top 200 by sales) --</option>
-            {% for p in products %}
-            <option value="{{ p['product_id'] }}" {% if p['product_id'] == selected_id %}selected{% endif %}>
-                {{ p['category'] }} — {{ p['orders_count'] }} orders — R${{ "%.2f"|format(p['avg_price']) }} ({{ p['product_id'][:12] }}...)
-            </option>
+        <select id="category-select" onchange="if(this.value) window.location='/products?category='+this.value">
+            <option value="">-- Choose a product category --</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if cat == selected_cat %}selected{% endif %}>{{ cat }}</option>
             {% endfor %}
         </select>
     </div>
 </div>
 
-{% if product_info %}
-<!-- Product Info Card -->
-<div class="info-card">
-    <h3>Product Details</h3>
-    <div class="kpi-row">
-        <div class="kpi-card">
-            <div class="label">Category</div>
-            <div class="value" style="font-size: 1.2rem;">{{ product_info['category'] }}</div>
-        </div>
-        <div class="kpi-card">
-            <div class="label">Orders</div>
-            <div class="value">{{ product_info['orders_count'] }}</div>
-            <div class="sub">{{ product_info['buyers_count'] }} unique buyers</div>
-        </div>
-        <div class="kpi-card">
-            <div class="label">Avg Price</div>
-            <div class="value">{{ product_info['avg_price']|brl }}</div>
-            <div class="sub">{{ product_info['min_price']|brl }} – {{ product_info['max_price']|brl }}</div>
-        </div>
-        <div class="kpi-card">
-            <div class="label">Total Revenue</div>
-            <div class="value">{{ product_info['revenue_total']|brl }}</div>
-            <div class="sub">{{ product_info['items_sold'] }} items sold</div>
-        </div>
-    </div>
-</div>
-
-<!-- Recommendations -->
-{% if recommendations %}
+{% if selected_cat %}
+<!-- Category Recommendations -->
+{% if cat_recs %}
 <div class="chart-grid">
     <div class="info-card">
-        <h3>Recommended Products ({{ recommendations|length }})</h3>
+        <h3 class="h-tip">Customers who buy "{{ selected_cat }}" also buy:<span class="tip">?<span class="tip-text">These categories appear together with "{{ selected_cat }}" in real orders. "Rule" = discovered by FP-Growth algorithm (statistically validated). "Co-occur" = frequent co-occurrence pattern. Higher lift = stronger association for bundling.</span></span></h3>
+        <div class="guide"><strong>How to use:</strong> Start from the top of the list — categories with the highest lift are the strongest cross-sell candidates. <strong>Green "Rule" badges</strong> are the most reliable. Use these pairs for: bundle pricing, "Frequently bought together" displays, email upsell campaigns, or store layout decisions. Click "View" to explore any recommended category.</div>
         <table>
             <thead>
                 <tr>
-                    <th>Product ID</th>
-                    <th>Category</th>
-                    <th>Source</th>
-                    <th>Lift</th>
-                    <th>Confidence</th>
-                    <th>Orders</th>
-                    <th>Avg Price</th>
+                    <th>Recommended Category</th>
+                    <th>Source<span class="tip">?<span class="tip-text">Rule = FP-Growth association rule (validated with min confidence). Co-occur = appears together frequently but not a formal rule. Both are useful — rules are more reliable.</span></span></th>
+                    <th>Lift<span class="tip">?<span class="tip-text">How much more likely these categories are bought together vs. by chance. Lift 3.0 = 3x more likely. Above 2.0 is a strong bundling signal.</span></span></th>
+                    <th>Confidence<span class="tip">?<span class="tip-text">Of all orders containing the selected category, what percentage also contain the recommended category. Higher confidence = more reliable recommendation.</span></span></th>
+                    <th>Action</th>
                 </tr>
             </thead>
             <tbody>
-                {% for r in recommendations %}
+                {% for r in cat_recs %}
                 <tr>
-                    <td>{{ r['product_id'][:16] }}...</td>
-                    <td>{{ r.get('category', 'unknown') }}</td>
+                    <td><strong>{{ r['category'] }}</strong></td>
                     <td>
                         {% if r['source'] == 'association_rule' %}
                         <span class="badge badge-green">Rule</span>
@@ -74,30 +47,103 @@
                         <span class="badge badge-blue">Co-occur</span>
                         {% endif %}
                     </td>
-                    <td>{{ r['lift'] }}</td>
+                    <td>
+                        {% if r['lift'] >= 2.0 %}
+                        <span class="badge badge-green">{{ r['lift'] }}</span>
+                        {% elif r['lift'] >= 1.0 %}
+                        <span class="badge badge-yellow">{{ r['lift'] }}</span>
+                        {% else %}
+                        {{ r['lift'] }}
+                        {% endif %}
+                    </td>
                     <td>{{ r.get('confidence', '-') }}</td>
-                    <td>{{ r.get('orders_count', '-') }}</td>
-                    <td>{% if r.get('avg_price') %}{{ r['avg_price']|brl }}{% else %}-{% endif %}</td>
+                    <td><a href="/products?category={{ r['category'] }}">View</a></td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
     <div class="chart-card">
-        <h3>Recommendation Lift Scores</h3>
+        <h3 class="h-tip">Lift Scores — "{{ selected_cat }}"<span class="tip">?<span class="tip-text">Visual ranking of recommendation strength. Green bars = FP-Growth rules (high confidence), blue = co-occurrence patterns. Taller bars = stronger recommendations to prioritize for cross-selling.</span></span></h3>
         <div id="chart-recs"></div>
     </div>
 </div>
 {% else %}
 <div class="info-card">
-    <p>No co-purchase recommendations found for this product. This product may not appear in multi-item orders frequently enough.</p>
+    <p>No category-level recommendations found for "{{ selected_cat }}". This category may not appear frequently in multi-category orders.</p>
 </div>
 {% endif %}
 
-{% elif selected_id %}
+<!-- Top Products in Category (drill-down) -->
+{% if cat_products %}
 <div class="info-card">
-    <p>Product not found in the database.</p>
+    <h3 class="h-tip">Top Products in "{{ selected_cat }}"<span class="tip">?<span class="tip-text">Best-selling products in this category ranked by order count. Synthetic labels are generated from category + rank + price + size since original product names are anonymized. Click "See related" for product-level co-purchase recommendations.</span></span></h3>
+    <div class="guide"><strong>How to use:</strong> These are the best-selling products in this category, ranked by order count. Product names are anonymized in the dataset — labels show category rank, price, and size instead. Click <strong>"See related"</strong> to drill down into product-level co-purchase recommendations for each specific product.</div>
+    <table>
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Orders</th>
+                <th>Buyers</th>
+                <th>Avg Price</th>
+                <th>Revenue</th>
+                <th>Drill-down</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in cat_products %}
+            <tr>
+                <td>{{ p['label'] }}</td>
+                <td>{{ p['orders_count'] }}</td>
+                <td>{{ p.get('buyers_count', '-') }}</td>
+                <td>{{ p['avg_price']|brl }}</td>
+                <td>{{ p['revenue_total']|brl }}</td>
+                <td><a href="/products?category={{ selected_cat }}&product_id={{ p['product_id'] }}">See related</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 </div>
+{% endif %}
+
+<!-- Product-level drill-down -->
+{% if selected_product and product_recs %}
+<div class="info-card">
+    <h3 class="h-tip">Product-Level Recommendations (drill-down)<span class="tip">?<span class="tip-text">Products frequently bought together with the selected product in the same order. This is the most granular recommendation level — useful for "customers also bought" widgets on product pages.</span></span></h3>
+    <div class="guide"><strong>How to use:</strong> These products were bought together with the selected product in real orders. Use this for <strong>"Customers also bought"</strong> widgets on product pages, or for building specific product bundles with a discount. Higher lift means stronger co-purchase signal.</div>
+    <table>
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Source</th>
+                <th>Lift</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in product_recs %}
+            <tr>
+                <td>{{ r['label'] }}</td>
+                <td>{{ r.get('category', 'unknown') }}</td>
+                <td>
+                    {% if r['source'] == 'association_rule' %}
+                    <span class="badge badge-green">Rule</span>
+                    {% else %}
+                    <span class="badge badge-blue">Co-occur</span>
+                    {% endif %}
+                </td>
+                <td>{{ r['lift'] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% elif selected_product %}
+<div class="info-card">
+    <p>No product-level recommendations found for this specific product.</p>
+</div>
+{% endif %}
+
 {% endif %}
 
 <script>
@@ -110,10 +156,10 @@
         Plotly.newPlot('chart-recs', [{
             y: data.labels, x: data.lifts, type: 'bar', orientation: 'h',
             marker: {color: colors},
-            text: data.lifts.map(function(v) { return v.toFixed(1); }),
+            text: data.lifts.map(function(v) { return v.toFixed(2); }),
             textposition: 'outside'
         }], {
-            margin: {t: 10, b: 40, l: 140, r: 40},
+            margin: {t: 10, b: 40, l: 180, r: 50},
             xaxis: {title: 'Lift Score'},
             height: 320
         }, {responsive: true});

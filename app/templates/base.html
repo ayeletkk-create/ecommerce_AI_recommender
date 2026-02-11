@@ -14,8 +14,9 @@
         </div>
         <ul class="nav-links">
             <li><a href="/" class="{% if request.path == '/' %}active{% endif %}">Dashboard</a></li>
-            <li><a href="/products" class="{% if '/products' in request.path %}active{% endif %}">Products</a></li>
+            <li><a href="/products" class="{% if '/products' in request.path %}active{% endif %}">Categories</a></li>
             <li><a href="/customers" class="{% if '/customers' in request.path %}active{% endif %}">Customers</a></li>
+            <li><a href="/marketplace" class="{% if '/marketplace' in request.path %}active{% endif %}">Marketplace</a></li>
         </ul>
     </nav>
     <main class="content">

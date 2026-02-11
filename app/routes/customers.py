@@ -8,7 +8,6 @@ customers_bp = Blueprint('customers', __name__)
 
 @customers_bp.route('/customers')
 def customers_index():
-    # Get repeat customers for dropdown (most orders first)
     try:
         top_customers = query_df("""
             SELECT customer_unique_id, orders_count, total_spend,
@@ -29,7 +28,7 @@ def customers_index():
 
     if selected_id:
         profile = recommendation_service.get_customer_profile(selected_id)
-        recommendations = recommendation_service.get_customer_recommendations(selected_id, top_n=5)
+        recommendations = recommendation_service.get_customer_recommendations(selected_id, top_n=8)
 
         if profile and profile.get('category_preferences'):
             cats = profile['category_preferences'][:8]

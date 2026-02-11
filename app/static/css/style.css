@@ -79,6 +79,8 @@ h1 {
 }
 
 .kpi-card .label {
+    display: flex;
+    align-items: center;
     font-size: 0.85rem;
     color: #636e72;
     margin-bottom: 0.5rem;
@@ -172,3 +174,141 @@ table td {
 .badge-yellow { background: #fdcb6e; color: #2d3436; }
 .badge-red { background: #d63031; color: #fff; }
 .badge-blue { background: #0984e3; color: #fff; }
+
+.subtitle {
+    font-size: 0.95rem;
+    color: #636e72;
+    margin-top: -1rem;
+    margin-bottom: 1.5rem;
+}
+
+.kpi-alert {
+    border-left: 4px solid #d63031;
+}
+
+.kpi-alert .value {
+    color: #d63031;
+}
+
+/* Tooltips */
+.tip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #dfe6e9;
+    color: #636e72;
+    font-size: 0.65rem;
+    font-weight: 700;
+    cursor: help;
+    margin-left: 6px;
+    flex-shrink: 0;
+    vertical-align: middle;
+    line-height: 1;
+}
+
+.tip:hover {
+    background: #0984e3;
+    color: #fff;
+}
+
+.tip .tip-text {
+    visibility: hidden;
+    opacity: 0;
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2d3436;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 400;
+    line-height: 1.5;
+    width: 280px;
+    text-align: left;
+    z-index: 1000;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    pointer-events: none;
+    transition: opacity 0.2s, visibility 0.2s;
+}
+
+.tip .tip-text::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: #2d3436;
+}
+
+.tip:hover .tip-text {
+    visibility: visible;
+    opacity: 1;
+}
+
+/* Tooltip position variants */
+.tip-right .tip-text {
+    left: auto;
+    right: 0;
+    transform: none;
+}
+
+.tip-right .tip-text::after {
+    left: auto;
+    right: 12px;
+    transform: none;
+}
+
+.tip-left .tip-text {
+    left: 0;
+    transform: none;
+}
+
+.tip-left .tip-text::after {
+    left: 12px;
+    transform: none;
+}
+
+/* Heading with tooltip */
+.h-tip {
+    display: flex;
+    align-items: center;
+}
+
+/* Page intro and guidance blocks */
+.page-intro {
+    background: linear-gradient(135deg, #dfe6e9 0%, #f5f6fa 100%);
+    border-left: 4px solid #0984e3;
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 2rem;
+    line-height: 1.7;
+    font-size: 0.9rem;
+    color: #2d3436;
+}
+
+.page-intro strong {
+    color: #0984e3;
+}
+
+.guide {
+    background: #f0f7ff;
+    border-left: 3px solid #74b9ff;
+    border-radius: 0 6px 6px 0;
+    padding: 0.7rem 1rem;
+    margin-bottom: 1rem;
+    font-size: 0.82rem;
+    color: #2d3436;
+    line-height: 1.6;
+}
+
+.guide strong {
+    color: #0984e3;
+}
+

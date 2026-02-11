@@ -28,23 +28,22 @@ def index():
     clv_summary = clv_service.get_clv_summary()
     cluster_summary = cluster_service.get_cluster_summary()
     model_info = cluster_service.get_model_info()
-    top_bundles = copurchase_service.get_top_bundles(10)
-    rules_count = copurchase_service.get_rules_count()
+    top_bundles = copurchase_service.get_top_category_bundles(15)
+    cat_rules_count = copurchase_service.get_category_rules_count()
 
     # --- Charts Data ---
-    # Cluster distribution (pie chart)
     cluster_chart = {
         'labels': cluster_summary['name'].tolist(),
         'values': cluster_summary['size'].tolist(),
     }
 
-    # P(alive) distribution (histogram)
     alive_dist = clv_service.get_alive_distribution()
 
-    # Top bundles (bar chart)
-    bundle_labels = [f"{b['category_1'][:15]} + {b['category_2'][:15]}" for b in top_bundles[:8]]
-    bundle_values = [b['co_count'] for b in top_bundles[:8]]
-    bundle_chart = {'labels': bundle_labels, 'values': bundle_values}
+    # Category bundles bar chart
+    bundle_labels = [f"{b['category_1']} + {b['category_2']}" for b in top_bundles[:10]]
+    bundle_values = [b['co_count'] for b in top_bundles[:10]]
+    bundle_lifts = [b['lift'] for b in top_bundles[:10]]
+    bundle_chart = {'labels': bundle_labels, 'values': bundle_values, 'lifts': bundle_lifts}
 
     # Orders by state
     try:
@@ -63,7 +62,7 @@ def index():
     except Exception:
         state_chart = {'labels': [], 'values': []}
 
-    # Monthly revenue trend
+    # Monthly trend
     try:
         monthly = query_df("""
             SELECT DATE_TRUNC('month', purchase_ts)::date AS month,
@@ -87,7 +86,7 @@ def index():
         clv_summary=clv_summary,
         cluster_summary=cluster_summary,
         model_info=model_info,
-        rules_count=rules_count,
+        cat_rules_count=cat_rules_count,
         top_bundles=top_bundles,
         cluster_chart=json.dumps(cluster_chart),
         alive_dist=json.dumps(alive_dist),

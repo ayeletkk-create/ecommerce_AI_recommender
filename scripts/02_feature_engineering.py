@@ -2,8 +2,9 @@
 Feature Engineering Script
 Queries mart tables from Supabase and builds ML-ready feature sets:
   1. RFM features (for K-Means clustering)
-  2. Co-purchase transaction baskets (for FP-Growth + co-occurrence)
+  2. Co-purchase transaction baskets — product-level AND category-level
   3. CLV features (for BG/NBD + Gamma-Gamma)
+  4. Synthetic product labels (readable names from attributes)
 Saves DataFrames as CSV for inspection and as pickle for model training.
 """
 
@@ -71,10 +72,9 @@ def build_rfm_features():
 
 
 def build_copurchase_baskets():
-    """Build transaction baskets from mart.order_item_fact for co-purchase analysis."""
+    """Build transaction baskets at BOTH product-level and category-level."""
     print('\n=== 2. Co-Purchase Baskets ===')
 
-    # Get orders with multiple items
     df = query_df("""
         SELECT
             oif.order_id,
@@ -84,35 +84,110 @@ def build_copurchase_baskets():
     """)
     print(f'  Total order-item rows: {len(df):,}')
 
-    # Count items per order
+    # --- Multi-item orders ---
     items_per_order = df.groupby('order_id')['product_id'].count()
     multi_item_orders = items_per_order[items_per_order >= 2].index
     df_multi = df[df['order_id'].isin(multi_item_orders)]
     print(f'  Multi-item orders (2+ items): {len(multi_item_orders):,}')
-    print(f'  Items in multi-item orders: {len(df_multi):,}')
 
-    # Filter products with >= 5 total sales
+    # === PRODUCT-LEVEL baskets (existing) ===
     product_counts = df['product_id'].value_counts()
     popular_products = product_counts[product_counts >= 5].index
     df_filtered = df_multi[df_multi['product_id'].isin(popular_products)]
-    print(f'  Products with 5+ sales: {len(popular_products):,}')
-    print(f'  Filtered rows: {len(df_filtered):,}')
 
-    # Build one-hot basket (sparse)
     basket = df_filtered.groupby(['order_id', 'product_id']).size().unstack(fill_value=0)
-    basket = (basket > 0)  # Convert to boolean
-    print(f'  Basket shape: {basket.shape[0]:,} orders x {basket.shape[1]:,} products')
+    basket = (basket > 0)
+    print(f'  Product basket: {basket.shape[0]:,} orders x {basket.shape[1]:,} products')
 
-    # Save
     basket.to_pickle(os.path.join(OUTPUT_DIR, 'copurchase_baskets.pkl'))
-    print(f'  Saved copurchase_baskets.pkl')
+
+    # === CATEGORY-LEVEL baskets (NEW) ===
+    # Deduplicate: one row per order-category
+    df_cat = df_multi.drop_duplicates(subset=['order_id', 'category'])
+    # Only keep orders with 2+ distinct categories
+    cats_per_order = df_cat.groupby('order_id')['category'].count()
+    multi_cat_orders = cats_per_order[cats_per_order >= 2].index
+    df_cat = df_cat[df_cat['order_id'].isin(multi_cat_orders)]
+    print(f'  Multi-category orders (2+ distinct categories): {len(multi_cat_orders):,}')
+
+    cat_basket = df_cat.groupby(['order_id', 'category']).size().unstack(fill_value=0)
+    cat_basket = (cat_basket > 0)
+    if 'unknown' in cat_basket.columns:
+        cat_basket = cat_basket.drop(columns=['unknown'])
+    print(f'  Category basket: {cat_basket.shape[0]:,} orders x {cat_basket.shape[1]:,} categories')
+
+    cat_basket.to_pickle(os.path.join(OUTPUT_DIR, 'category_baskets.pkl'))
+    print(f'  Saved category_baskets.pkl')
 
     # Save product-category mapping
     product_cats = df.drop_duplicates('product_id')[['product_id', 'category']]
     product_cats.to_pickle(os.path.join(OUTPUT_DIR, 'product_categories.pkl'))
     print(f'  Saved product_categories.pkl ({len(product_cats):,} products)')
 
-    return basket
+    return basket, cat_basket
+
+
+def build_product_labels():
+    """Build synthetic readable labels for products from available attributes."""
+    print('\n=== 4. Synthetic Product Labels ===')
+
+    df = query_df("""
+        SELECT
+            pa.product_id,
+            COALESCE(pa.product_category_name_english, 'unknown') AS category,
+            pa.avg_price,
+            pa.orders_count,
+            pr.product_weight_g,
+            pr.product_length_cm,
+            pr.product_height_cm,
+            pr.product_width_cm
+        FROM mart.product_agg pa
+        JOIN raw.products pr ON pa.product_id = pr.product_id
+    """)
+    print(f'  Products loaded: {len(df):,}')
+
+    # Assign size label from weight
+    def size_label(weight_g):
+        if pd.isna(weight_g):
+            return ''
+        if weight_g < 300:
+            return 'Tiny'
+        elif weight_g < 1000:
+            return 'Small'
+        elif weight_g < 5000:
+            return 'Medium'
+        elif weight_g < 20000:
+            return 'Large'
+        else:
+            return 'X-Large'
+
+    df['size'] = df['product_weight_g'].apply(size_label)
+
+    # Assign sequential number within each category (best sellers first)
+    df = df.sort_values(['category', 'orders_count'], ascending=[True, False])
+    df['cat_rank'] = df.groupby('category').cumcount() + 1
+
+    # Build label: "Category #N — R$XX — Size"
+    def make_label(row):
+        parts = [f"{row['category']} #{row['cat_rank']}"]
+        if pd.notna(row['avg_price']) and row['avg_price'] > 0:
+            parts.append(f"R${row['avg_price']:.0f}")
+        if row['size']:
+            parts.append(row['size'])
+        return ' — '.join(parts)
+
+    df['label'] = df.apply(make_label, axis=1)
+
+    labels = df[['product_id', 'category', 'label', 'avg_price', 'orders_count', 'size']].copy()
+    labels.to_pickle(os.path.join(OUTPUT_DIR, 'product_labels.pkl'))
+    labels.to_csv(os.path.join(OUTPUT_DIR, 'product_labels.csv'), index=False)
+
+    print(f'  Sample labels:')
+    for _, row in labels.head(10).iterrows():
+        print(f'    {row["label"]}')
+    print(f'  Saved product_labels.pkl ({len(labels):,} products)')
+
+    return labels
 
 
 def build_clv_features():
@@ -130,11 +205,9 @@ def build_clv_features():
     """)
     print(f'  Total delivered orders: {len(df):,}')
 
-    # Use the max purchase_ts as the "now" reference point for the dataset
     observation_end = pd.to_datetime(df['purchase_ts']).max()
     print(f'  Observation period ends: {observation_end}')
 
-    # Group by customer
     customer_orders = df.groupby('customer_unique_id').agg(
         first_purchase=('purchase_ts', 'min'),
         last_purchase=('purchase_ts', 'max'),
@@ -146,11 +219,6 @@ def build_clv_features():
     customer_orders['first_purchase'] = pd.to_datetime(customer_orders['first_purchase'])
     customer_orders['last_purchase'] = pd.to_datetime(customer_orders['last_purchase'])
 
-    # Build lifetimes-compatible features
-    # frequency: number of REPEAT purchases (total - 1)
-    # recency: days between first and last purchase
-    # T: days between first purchase and observation end
-    # monetary_value: average order value (for repeat customers)
     clv = pd.DataFrame({
         'customer_unique_id': customer_orders['customer_unique_id'],
         'frequency': customer_orders['num_orders'] - 1,
@@ -169,7 +237,6 @@ def build_clv_features():
     repeat_clv = clv[clv['frequency'] >= 1]
     print(repeat_clv[['frequency', 'recency', 'T', 'monetary_value']].describe().round(2).to_string())
 
-    # Save all customers (BG/NBD can handle frequency=0)
     clv.to_pickle(os.path.join(OUTPUT_DIR, 'clv_features.pkl'))
     clv.to_csv(os.path.join(OUTPUT_DIR, 'clv_features.csv'), index=False)
     print(f'\n  Saved clv_features.pkl ({len(clv):,} rows)')
@@ -183,16 +250,19 @@ def main():
     print('=' * 60)
 
     rfm = build_rfm_features()
-    baskets = build_copurchase_baskets()
+    baskets, cat_baskets = build_copurchase_baskets()
     clv = build_clv_features()
+    labels = build_product_labels()
 
     print('\n' + '=' * 60)
     print('Feature Engineering Complete')
     print('=' * 60)
-    print(f'  RFM features:      {len(rfm):,} rows')
-    print(f'  Co-purchase basket: {baskets.shape[0]:,} orders x {baskets.shape[1]:,} products')
-    print(f'  CLV features:      {len(clv):,} rows')
-    print(f'  All files saved to: {OUTPUT_DIR}')
+    print(f'  RFM features:        {len(rfm):,} rows')
+    print(f'  Product basket:      {baskets.shape[0]:,} orders x {baskets.shape[1]:,} products')
+    print(f'  Category basket:     {cat_baskets.shape[0]:,} orders x {cat_baskets.shape[1]:,} categories')
+    print(f'  CLV features:        {len(clv):,} rows')
+    print(f'  Product labels:      {len(labels):,} products')
+    print(f'  All files saved to:  {OUTPUT_DIR}')
 
 
 if __name__ == '__main__':

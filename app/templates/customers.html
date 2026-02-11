@@ -2,10 +2,13 @@
 {% block title %}Customer Profiles — AI Recommender{% endblock %}
 {% block content %}
 <h1>Customer Profiles</h1>
+<div class="page-intro">
+    Explore <strong>individual customer profiles</strong> powered by three ML models. For each customer you'll see: their <strong>purchase behavior</strong> (spend, frequency, preferred categories), <strong>activity probability</strong> (how likely they are to buy again, from the BG/NBD model), <strong>predicted CLV</strong> (expected future value), and <strong>personalized recommendations</strong> (categories they haven't tried but are statistically likely to enjoy). Select a repeat customer to start.
+</div>
 
 <!-- Customer Selector -->
 <div class="info-card">
-    <h3>Select a Customer</h3>
+    <h3 class="h-tip">Select a Customer<span class="tip">?<span class="tip-text">Browse repeat customers ranked by order count. Each customer profile shows their full purchase history, predicted lifetime value, activity probability, and personalized category recommendations.</span></span></h3>
     <div class="search-bar">
         <select id="customer-select" onchange="if(this.value) window.location='/customers?customer_id='+this.value">
             <option value="">-- Choose a repeat customer (top 200 by orders) --</option>
@@ -22,17 +25,17 @@
 <!-- Customer Info -->
 <div class="kpi-row">
     <div class="kpi-card">
-        <div class="label">Total Spend</div>
+        <div class="label">Total Spend<span class="tip">?<span class="tip-text">Cumulative revenue from this customer across all orders. Compare with the average to identify high-value customers worth special attention.</span></span></div>
         <div class="value">{{ profile['total_spend']|brl }}</div>
         <div class="sub">{{ profile['orders_count'] }} orders</div>
     </div>
     <div class="kpi-card">
-        <div class="label">Avg Order Value</div>
+        <div class="label">Avg Order Value<span class="tip">?<span class="tip-text">This customer's average spend per order. If above marketplace average, consider premium product recommendations. If below, recommend budget-friendly bundles.</span></span></div>
         <div class="value">{{ profile['avg_order_value']|brl }}</div>
         <div class="sub">Top: {{ profile['top_category'] }}</div>
     </div>
     <div class="kpi-card">
-        <div class="label">P(alive)</div>
+        <div class="label">P(alive)<span class="tip">?<span class="tip-text">Probability this customer is still active, from the BG/NBD model. Green (>70%) = likely to purchase again. Yellow (40-70%) = at risk, send a win-back offer. Red (&lt;40%) = likely churned.</span></span></div>
         <div class="value">
             {% if profile.get('p_alive') is not none %}
                 {% if profile['p_alive'] > 0.7 %}
@@ -49,7 +52,7 @@
         <div class="sub">BG/NBD alive probability</div>
     </div>
     <div class="kpi-card">
-        <div class="label">Cluster</div>
+        <div class="label">Cluster<span class="tip">?<span class="tip-text">Customer segment based on RFM (Recency, Frequency, Monetary) K-Means clustering. Customers in the same segment share similar buying patterns — use segment-level campaigns for efficiency.</span></span></div>
         <div class="value" style="font-size: 1.2rem;">
             {% if profile.get('cluster_name') %}
             <span class="badge badge-blue">{{ profile['cluster_name'] }}</span>
@@ -60,7 +63,7 @@
         <div class="sub">Segment #{{ profile.get('cluster_id', '-') }}</div>
     </div>
     <div class="kpi-card">
-        <div class="label">Predicted CLV (90d)</div>
+        <div class="label">Predicted CLV (90d)<span class="tip">?<span class="tip-text">Expected revenue from this customer in the next 90 days, combining BG/NBD (purchase frequency) and Gamma-Gamma (monetary value) models. Use to prioritize marketing budget allocation.</span></span></div>
         <div class="value">
             {% if profile.get('predicted_clv_90d') %}
             R${{ profile['predicted_clv_90d'] }}
@@ -75,31 +78,71 @@
         </div>
     </div>
     <div class="kpi-card">
-        <div class="label">Customer Tenure</div>
+        <div class="label">Customer Tenure<span class="tip">?<span class="tip-text">Days since this customer's first purchase. Combined with frequency, this reveals buying cadence. Long tenure + low frequency = dormant customer worth reactivating.</span></span></div>
         <div class="value">{{ profile['customer_tenure_days'] }} days</div>
         <div class="sub">Last purchase: {{ profile['days_since_last_purchase'] }} days ago</div>
     </div>
 </div>
 
-<!-- Charts + Tables -->
+<!-- Charts -->
 <div class="chart-grid">
-    <!-- Category Preferences -->
     <div class="chart-card">
-        <h3>Category Preferences</h3>
+        <h3 class="h-tip">Category Preferences<span class="tip">?<span class="tip-text">Distribution of this customer's spending across categories. Their dominant category drives personalized recommendations — the system suggests complementary categories they haven't tried yet.</span></span></h3>
         <div id="chart-categories"></div>
     </div>
-
-    <!-- P(alive) Gauge -->
     <div class="chart-card">
-        <h3>Activity Probability</h3>
+        <h3 class="h-tip">Activity Probability<span class="tip">?<span class="tip-text">Visual gauge of P(alive) from the BG/NBD model. Green zone = active customer, yellow = at risk of churning, red = likely inactive. For yellow-zone customers, a timely discount or personalized email can prevent churn.</span></span></h3>
         <div id="chart-gauge"></div>
     </div>
 </div>
 
+<!-- Category Recommendations -->
+{% if recommendations %}
+<div class="info-card">
+    <h3 class="h-tip">Recommended Categories<span class="tip">?<span class="tip-text">Categories this customer hasn't purchased yet, but are statistically associated with their purchase history. "Because you bought" shows which past purchase triggered the recommendation. Use for personalized email campaigns.</span></span></h3>
+    <div class="guide"><strong>How to use:</strong> These are categories this customer has <strong>never purchased</strong> but is likely to be interested in, based on what they have bought. The "Because you bought" column shows the trigger. Use these for <strong>personalized email campaigns</strong>: "Since you loved [trigger category], you might like [recommended category]." Click "Browse" to see products in any recommended category.</div>
+    <table>
+        <thead>
+            <tr>
+                <th>Recommended Category</th>
+                <th>Because you bought<span class="tip">?<span class="tip-text">The category from this customer's history that triggered this recommendation via association rules or co-occurrence patterns.</span></span></th>
+                <th>Source</th>
+                <th>Lift</th>
+                <th>Explore</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in recommendations %}
+            <tr>
+                <td><strong>{{ r['category'] }}</strong></td>
+                <td>{{ r.get('based_on', '-') }}</td>
+                <td>
+                    {% if r.get('source') == 'association_rule' %}
+                    <span class="badge badge-green">Rule</span>
+                    {% else %}
+                    <span class="badge badge-blue">Co-occur</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if r['lift'] >= 2.0 %}
+                    <span class="badge badge-green">{{ r['lift'] }}</span>
+                    {% else %}
+                    {{ r['lift'] }}
+                    {% endif %}
+                </td>
+                <td><a href="/products?category={{ r['category'] }}">Browse</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
 <!-- Purchase History -->
 {% if profile.get('orders') %}
 <div class="info-card">
-    <h3>Purchase History (Recent {{ profile['orders']|length }})</h3>
+    <h3 class="h-tip">Purchase History (Recent {{ profile['orders']|length }})<span class="tip">?<span class="tip-text">This customer's most recent orders. Look at the gap between orders to understand purchase cadence. Consistent intervals suggest subscription potential; irregular gaps may indicate opportunity-driven buying.</span></span></h3>
+    <div class="guide"><strong>How to use:</strong> Review the time gaps between orders to understand this customer's buying rhythm. Consistent gaps (e.g., every 30 days) suggest a natural reorder cycle — time your marketing accordingly. Increasing order totals over time indicate an engaged customer worth investing in.</div>
     <table>
         <thead>
             <tr>
@@ -123,39 +166,6 @@
 </div>
 {% endif %}
 
-<!-- Personalized Recommendations -->
-{% if recommendations %}
-<div class="info-card">
-    <h3>Personalized Recommendations</h3>
-    <table>
-        <thead>
-            <tr>
-                <th>Product ID</th>
-                <th>Category</th>
-                <th>Source</th>
-                <th>Lift</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for r in recommendations %}
-            <tr>
-                <td>{{ r['product_id'][:20] }}...</td>
-                <td>{{ r.get('category', 'unknown') }}</td>
-                <td>
-                    {% if r.get('source') == 'association_rule' %}
-                    <span class="badge badge-green">Rule</span>
-                    {% else %}
-                    <span class="badge badge-blue">Co-occur</span>
-                    {% endif %}
-                </td>
-                <td>{{ r['lift'] }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-{% endif %}
-
 {% elif selected_id %}
 <div class="info-card">
     <p>Customer not found in the database.</p>
@@ -163,7 +173,7 @@
 {% endif %}
 
 <script>
-// Category preferences pie chart
+// Category pie
 (function() {
     var data = {{ category_chart|safe }};
     if (data.labels && data.labels.length > 0) {

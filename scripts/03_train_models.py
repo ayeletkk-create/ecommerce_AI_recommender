@@ -2,8 +2,9 @@
 Model Training Script
 Trains all ML models using features from 02_feature_engineering.py:
   1. K-Means clustering (RFM-based)
-  2. Co-purchase analysis (FP-Growth + co-occurrence)
-  3. CLV + Alive probability (BG/NBD + Gamma-Gamma)
+  2. Co-purchase analysis — product-level (FP-Growth + co-occurrence)
+  3. Co-purchase analysis — CATEGORY-level (FP-Growth + co-occurrence)
+  4. CLV + Alive probability (BG/NBD + Gamma-Gamma)
 Saves trained models as .pkl files to models/ directory.
 """
 
@@ -30,11 +31,9 @@ def train_clustering():
     rfm = pd.read_pickle(os.path.join(MODEL_DIR, 'rfm_features.pkl'))
     features = rfm[['recency', 'frequency', 'monetary']].values
 
-    # Scale features
     scaler = StandardScaler()
     scaled = scaler.fit_transform(features)
 
-    # Find optimal K using silhouette score
     print('  Testing K from 2 to 8...')
     results = []
     for k in range(2, 9):
@@ -45,16 +44,13 @@ def train_clustering():
         results.append({'k': k, 'silhouette': sil, 'inertia': inertia})
         print(f'    K={k}: silhouette={sil:.4f}, inertia={inertia:.0f}')
 
-    # Select best K by silhouette score
     best = max(results, key=lambda x: x['silhouette'])
     best_k = best['k']
     print(f'  Best K: {best_k} (silhouette={best["silhouette"]:.4f})')
 
-    # Train final model
     final_km = KMeans(n_clusters=best_k, random_state=42, n_init=10)
     rfm['cluster'] = final_km.fit_predict(scaled)
 
-    # Analyze clusters and assign descriptive names
     cluster_profiles = rfm.groupby('cluster').agg(
         size=('customer_unique_id', 'count'),
         avg_recency=('recency', 'mean'),
@@ -62,8 +58,6 @@ def train_clustering():
         avg_monetary=('monetary', 'mean')
     ).round(2)
 
-    # Name clusters based on RFM characteristics
-    # Sort by monetary descending to assign meaningful names
     cluster_profiles = cluster_profiles.sort_values('avg_monetary', ascending=False)
     name_pool = ['Champions', 'Loyal', 'Potential Loyal', 'At Risk', 'Hibernating', 'New', 'About to Sleep', 'Lost']
     cluster_names = {}
@@ -74,7 +68,6 @@ def train_clustering():
     print(f'\n  Cluster Profiles:')
     print(cluster_profiles.to_string())
 
-    # Save model bundle
     model_bundle = {
         'scaler': scaler,
         'kmeans': final_km,
@@ -90,8 +83,8 @@ def train_clustering():
 
 
 def train_copurchase():
-    """Train co-purchase analysis: FP-Growth association rules + co-occurrence matrix."""
-    print('\n=== 2. Co-Purchase Analysis (FP-Growth + Co-occurrence) ===')
+    """Train product-level co-purchase analysis: FP-Growth + co-occurrence."""
+    print('\n=== 2. Co-Purchase Analysis — Product Level ===')
     from mlxtend.frequent_patterns import fpgrowth, association_rules
 
     basket = pd.read_pickle(os.path.join(MODEL_DIR, 'copurchase_baskets.pkl'))
@@ -99,7 +92,6 @@ def train_copurchase():
     print(f'  Basket: {basket.shape[0]:,} orders x {basket.shape[1]:,} products')
 
     # --- FP-Growth ---
-    # Try progressively lower support thresholds
     rules = pd.DataFrame()
     for min_sup in [0.005, 0.003, 0.002, 0.001]:
         print(f'\n  Running FP-Growth (min_support={min_sup})...')
@@ -111,20 +103,10 @@ def train_copurchase():
             rules = rules[rules['confidence'] >= 0.1]
             rules = rules.sort_values('lift', ascending=False)
             print(f'  Association rules (confidence >= 0.1): {len(rules):,}')
-
             if len(rules) >= 10:
                 break
         else:
             rules = pd.DataFrame()
-
-    if len(rules) > 0:
-        print(f'\n  Top 10 Rules by Lift:')
-        for _, row in rules.head(10).iterrows():
-            ante = list(row['antecedents'])
-            cons = list(row['consequents'])
-            print(f'    {ante} -> {cons}  (lift={row["lift"]:.2f}, conf={row["confidence"]:.2f}, sup={row["support"]:.4f})')
-    else:
-        print('  No rules found at any threshold. Using co-occurrence only.')
 
     # --- Co-occurrence Matrix ---
     print('\n  Building co-occurrence matrix...')
@@ -139,7 +121,6 @@ def train_copurchase():
             pair = tuple(sorted([p1, p2]))
             cooc[pair] = cooc.get(pair, 0) + 1
 
-    # Convert to DataFrame
     cooc_list = []
     for (p1, p2), count in cooc.items():
         freq1 = product_freq.get(p1, 1)
@@ -155,12 +136,6 @@ def train_copurchase():
     cooc_df = pd.DataFrame(cooc_list).sort_values('co_count', ascending=False)
     print(f'  Co-occurrence pairs: {len(cooc_df):,}')
 
-    if len(cooc_df) > 0:
-        print(f'\n  Top 10 Co-occurring Products:')
-        for _, row in cooc_df.head(10).iterrows():
-            print(f'    {row["product_1"][:12]}... + {row["product_2"][:12]}...  (count={row["co_count"]}, lift={row["lift"]:.2f})')
-
-    # Save
     model_bundle = {
         'rules': rules,
         'cooccurrence': cooc_df,
@@ -172,9 +147,86 @@ def train_copurchase():
     return model_bundle
 
 
+def train_category_copurchase():
+    """Train CATEGORY-level co-purchase analysis: FP-Growth + co-occurrence."""
+    print('\n=== 3. Co-Purchase Analysis — Category Level ===')
+    from mlxtend.frequent_patterns import fpgrowth, association_rules
+
+    cat_basket = pd.read_pickle(os.path.join(MODEL_DIR, 'category_baskets.pkl'))
+    print(f'  Category basket: {cat_basket.shape[0]:,} orders x {cat_basket.shape[1]:,} categories')
+
+    # --- FP-Growth on categories (much denser, higher support expected) ---
+    rules = pd.DataFrame()
+    for min_sup in [0.02, 0.01, 0.005, 0.003]:
+        print(f'\n  Running FP-Growth (min_support={min_sup})...')
+        frequent = fpgrowth(cat_basket, min_support=min_sup, use_colnames=True)
+        print(f'  Frequent itemsets found: {len(frequent):,}')
+
+        if len(frequent) > 1:
+            rules = association_rules(frequent, metric='lift', min_threshold=1.0, num_itemsets=len(frequent))
+            rules = rules[rules['confidence'] >= 0.05]
+            rules = rules.sort_values('lift', ascending=False)
+            print(f'  Association rules (confidence >= 0.05): {len(rules):,}')
+            if len(rules) >= 20:
+                break
+        else:
+            rules = pd.DataFrame()
+
+    if len(rules) > 0:
+        print(f'\n  Top 15 Category Rules by Lift:')
+        for _, row in rules.head(15).iterrows():
+            ante = ', '.join(sorted(row['antecedents']))
+            cons = ', '.join(sorted(row['consequents']))
+            print(f'    {ante}  ->  {cons}  (lift={row["lift"]:.2f}, conf={row["confidence"]:.2f}, sup={row["support"]:.4f})')
+    else:
+        print('  No category rules found.')
+
+    # --- Category co-occurrence ---
+    print('\n  Building category co-occurrence matrix...')
+    cooc = {}
+    cat_freq = cat_basket.sum()
+
+    for _, row in cat_basket.iterrows():
+        cats = list(row[row].index)
+        if len(cats) < 2:
+            continue
+        for c1, c2 in combinations(cats, 2):
+            pair = tuple(sorted([c1, c2]))
+            cooc[pair] = cooc.get(pair, 0) + 1
+
+    cooc_list = []
+    for (c1, c2), count in cooc.items():
+        freq1 = cat_freq.get(c1, 1)
+        freq2 = cat_freq.get(c2, 1)
+        lift = count / (freq1 * freq2 / len(cat_basket))
+        cooc_list.append({
+            'category_1': c1,
+            'category_2': c2,
+            'co_count': count,
+            'lift': round(lift, 4)
+        })
+
+    cooc_df = pd.DataFrame(cooc_list).sort_values('co_count', ascending=False)
+    print(f'  Category co-occurrence pairs: {len(cooc_df):,}')
+
+    if len(cooc_df) > 0:
+        print(f'\n  Top 15 Category Pairs:')
+        for _, row in cooc_df.head(15).iterrows():
+            print(f'    {row["category_1"]}  +  {row["category_2"]}  (count={row["co_count"]}, lift={row["lift"]:.2f})')
+
+    model_bundle = {
+        'rules': rules,
+        'cooccurrence': cooc_df,
+    }
+    joblib.dump(model_bundle, os.path.join(MODEL_DIR, 'category_rules.pkl'))
+    print(f'\n  Saved category_rules.pkl ({len(rules)} rules, {len(cooc_df):,} co-occurrence pairs)')
+
+    return model_bundle
+
+
 def train_clv():
     """Train BG/NBD + Gamma-Gamma CLV models using lifetimes utilities."""
-    print('\n=== 3. CLV + Alive Probability (BG/NBD + Gamma-Gamma) ===')
+    print('\n=== 4. CLV + Alive Probability (BG/NBD + Gamma-Gamma) ===')
     from lifetimes import BetaGeoFitter, GammaGammaFitter
     from lifetimes.utils import summary_data_from_transaction_data
 
@@ -207,7 +259,6 @@ def train_clv():
     print(f'  Repeat customers (frequency >= 1): {(rfm_data["frequency"] >= 1).sum():,}')
 
     # --- BG/NBD Model ---
-    # Fit on repeat customers only for stable convergence
     repeat_data = rfm_data[rfm_data['frequency'] >= 1].copy()
     print(f'\n  Fitting BG/NBD on {len(repeat_data):,} repeat customers...')
 
@@ -227,7 +278,6 @@ def train_clv():
         print(f'    r={bgf.params_["r"]:.4f}, alpha={bgf.params_["alpha"]:.4f}')
         print(f'    a={bgf.params_["a"]:.4f}, b={bgf.params_["b"]:.4f}')
 
-        # Predict for ALL customers
         rfm_data['predicted_purchases_90d'] = bgf.conditional_expected_number_of_purchases_up_to_time(
             90, rfm_data['frequency'], rfm_data['recency'], rfm_data['T']
         )
@@ -273,7 +323,6 @@ def train_clv():
     print(f'    Avg 90-day CLV: R${repeat["predicted_clv_90d"].mean():.2f}')
     print(f'    Total 90-day CLV: R${repeat["predicted_clv_90d"].sum():,.0f}')
 
-    # Save model parameters (lifetimes objects have unpicklable lambdas)
     bgf_params = {
         'type': 'model' if bgf is not None else 'heuristic',
         'params': dict(bgf.params_) if bgf is not None else {},
@@ -303,13 +352,15 @@ def main():
 
     cluster_bundle = train_clustering()
     copurchase_bundle = train_copurchase()
+    cat_bundle = train_category_copurchase()
     bgf, ggf = train_clv()
 
     print('\n' + '=' * 60)
     print('Model Training Complete')
     print('=' * 60)
     print(f'  Clustering: K={cluster_bundle["best_k"]}, silhouette={cluster_bundle["silhouette_score"]:.4f}')
-    print(f'  Co-purchase: {len(copurchase_bundle["rules"])} rules, {len(copurchase_bundle["cooccurrence"]):,} pairs')
+    print(f'  Product co-purchase: {len(copurchase_bundle["rules"])} rules, {len(copurchase_bundle["cooccurrence"]):,} pairs')
+    print(f'  Category co-purchase: {len(cat_bundle["rules"])} rules, {len(cat_bundle["cooccurrence"]):,} pairs')
     print(f'  CLV: {"BG/NBD" if bgf else "Heuristic"} + Gamma-Gamma fitted')
     print(f'  All models saved to: {MODEL_DIR}')
 

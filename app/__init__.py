@@ -29,9 +29,11 @@ def create_app():
     from app.routes.dashboard import dashboard_bp
     from app.routes.products import products_bp
     from app.routes.customers import customers_bp
+    from app.routes.marketplace import marketplace_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(products_bp)
     app.register_blueprint(customers_bp)
+    app.register_blueprint(marketplace_bp)
 
     return app

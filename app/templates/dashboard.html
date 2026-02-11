@@ -2,49 +2,52 @@
 {% block title %}Dashboard — AI Recommender{% endblock %}
 {% block content %}
 <h1>Dashboard</h1>
+<div class="page-intro">
+    This is your <strong>business overview</strong> — a snapshot of marketplace health, customer behavior, and recommendation opportunities. The KPI cards show key metrics at a glance. The charts below reveal trends and patterns. Use this page to <strong>identify what's working</strong> (rising AOV, active customers), <strong>spot risks</strong> (declining segments, low alive rates), and <strong>find opportunities</strong> (high-lift category bundles to promote). Hover over any <strong>?</strong> icon for detailed explanations.
+</div>
 
 <!-- KPI Cards -->
 <div class="kpi-row">
     <div class="kpi-card">
-        <div class="label">Average Order Value</div>
+        <div class="label">Average Order Value<span class="tip">?<span class="tip-text">Average revenue per order across all delivered orders. Use this as the baseline to measure the impact of cross-sell and bundle recommendations.</span></span></div>
         <div class="value">{{ order_stats['avg_order_value']|round(2)|brl }}</div>
         <div class="sub">{{ order_stats['total_orders']|int }} total orders</div>
     </div>
     <div class="kpi-card">
-        <div class="label">Total Revenue</div>
+        <div class="label">Total Revenue<span class="tip">?<span class="tip-text">Gross merchandise value of all delivered orders. Track monthly to identify seasonal trends and measure overall marketplace growth.</span></span></div>
         <div class="value">{{ order_stats['total_revenue']|round(0)|brl }}</div>
         <div class="sub">{{ customer_count|int }} customers</div>
     </div>
     <div class="kpi-card">
-        <div class="label">Avg CLV (90-day)</div>
+        <div class="label">Avg CLV (90-day)<span class="tip">?<span class="tip-text">Predicted revenue per repeat customer over the next 90 days, using the BG/NBD + Gamma-Gamma model. Higher CLV customers deserve priority marketing spend.</span></span></div>
         <div class="value">R${{ clv_summary['avg_clv_90d'] }}</div>
         <div class="sub">{{ clv_summary['repeat_customers'] }} repeat customers ({{ clv_summary['repeat_rate'] }}%)</div>
     </div>
     <div class="kpi-card">
-        <div class="label">Active Customer Rate</div>
+        <div class="label">Active Customer Rate<span class="tip">?<span class="tip-text">Percentage of repeat customers with P(alive) above 50%, based on the BG/NBD probabilistic model. A declining rate signals customer churn — consider retention campaigns.</span></span></div>
         <div class="value">{{ clv_summary['pct_alive_above_50'] }}%</div>
         <div class="sub">P(alive) > 50% — BG/NBD model</div>
     </div>
     <div class="kpi-card">
-        <div class="label">Avg Delivery Time</div>
+        <div class="label">Avg Delivery Time<span class="tip">?<span class="tip-text">Average days from purchase to delivery. Slow delivery correlates with lower repeat purchase rates. Use the Marketplace page to identify states with delivery bottlenecks.</span></span></div>
         <div class="value">{{ order_stats['avg_delivery_days']|round(1) }} days</div>
         <div class="sub">Average across all orders</div>
     </div>
     <div class="kpi-card">
-        <div class="label">Co-Purchase Rules</div>
-        <div class="value">{{ rules_count }}</div>
-        <div class="sub">FP-Growth association rules found</div>
+        <div class="label">Category Bundle Rules<span class="tip">?<span class="tip-text">Number of statistically significant association rules discovered by the FP-Growth algorithm. Each rule represents a "customers who buy X also buy Y" pattern you can use for cross-selling.</span></span></div>
+        <div class="value">{{ cat_rules_count }}</div>
+        <div class="sub">FP-Growth association rules</div>
     </div>
 </div>
 
 <!-- Charts Row 1 -->
 <div class="chart-grid">
     <div class="chart-card">
-        <h3>Monthly Revenue & AOV Trend</h3>
+        <h3 class="h-tip">Monthly Revenue & AOV Trend<span class="tip">?<span class="tip-text">Blue bars show total monthly revenue; the red line tracks AOV over time. Look for months where AOV rises independently of volume — those may indicate successful upselling or seasonal premium buying.</span></span></h3>
         <div id="chart-trend"></div>
     </div>
     <div class="chart-card">
-        <h3>Customer Segments (K-Means, K={{ model_info['best_k'] }})</h3>
+        <h3 class="h-tip">Customer Segments (K-Means, K={{ model_info['best_k'] }})<span class="tip">?<span class="tip-text">Customers clustered by Recency, Frequency, and Monetary value using K-Means. Each segment has different buying behavior — tailor your marketing message per segment for higher conversion.</span></span></h3>
         <div id="chart-clusters"></div>
     </div>
 </div>
@@ -52,18 +55,27 @@
 <!-- Charts Row 2 -->
 <div class="chart-grid">
     <div class="chart-card">
-        <h3>P(alive) Distribution (BG/NBD)</h3>
-        <div id="chart-alive"></div>
+        <h3 class="h-tip">Top Category Bundles (Co-purchased Together)<span class="tip">?<span class="tip-text">Category pairs most frequently bought in the same order. Green = lift above 2.0 (strong association). Use these to create product bundles, cross-sell banners, or "frequently bought together" sections.</span></span></h3>
+        <div id="chart-bundles"></div>
     </div>
     <div class="chart-card">
-        <h3>Orders by State (Top 10)</h3>
+        <h3 class="h-tip">P(alive) Distribution (BG/NBD)<span class="tip">?<span class="tip-text">Distribution of customer "alive" probability from the BG/NBD model. Green = likely active, yellow = at risk, red = likely churned. Focus retention efforts on customers in the yellow zone — they can still be saved.</span></span></h3>
+        <div id="chart-alive"></div>
+    </div>
+</div>
+
+<!-- Charts Row 3 -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3 class="h-tip">Orders by State (Top 10)<span class="tip">?<span class="tip-text">Geographic distribution of orders. Identify underserved states with growth potential or dominant regions where logistics investment will have the highest impact.</span></span></h3>
         <div id="chart-states"></div>
     </div>
 </div>
 
 <!-- Cluster Profiles Table -->
 <div class="info-card">
-    <h3>Cluster Profiles</h3>
+    <h3 class="h-tip">Cluster Profiles<span class="tip">?<span class="tip-text">Detailed RFM profile per customer segment. Recency = days since last purchase (lower is better), Frequency = number of orders, Monetary = total spend. Use this to design segment-specific campaigns: VIP rewards for high-value, win-back offers for high-recency.</span></span></h3>
+    <div class="guide"><strong>How to use:</strong> Each row is a customer segment. Compare Recency (lower = recently active), Frequency (higher = loyal), and Monetary (higher = big spenders). Target each segment differently — send win-back offers to high-recency groups, VIP rewards to high-monetary groups, and new-product announcements to high-frequency buyers.</div>
     <table>
         <thead>
             <tr>
@@ -88,25 +100,34 @@
     </table>
 </div>
 
-<!-- Top Bundles Table -->
+<!-- Top Category Bundles Table -->
 <div class="info-card">
-    <h3>Top Co-Purchased Product Pairs</h3>
+    <h3 class="h-tip">Top Co-Purchased Category Pairs<span class="tip">?<span class="tip-text">Category pairs ordered by co-occurrence count. Lift measures how much more likely they are purchased together vs. independently. Lift > 2 = strong signal for bundling. Click a category to explore its recommendations.</span></span></h3>
+    <div class="guide"><strong>How to use:</strong> These are categories customers actually buy together. Look for pairs with <strong>green lift badges (2.0+)</strong> — these are strong cross-sell signals. Create bundle promotions, place these categories together in marketing emails, or add "Frequently bought together" banners. Click any category name to dive deeper into its recommendations.</div>
     <table>
         <thead>
             <tr>
-                <th>Product 1 (Category)</th>
-                <th>Product 2 (Category)</th>
+                <th>Category 1</th>
+                <th>Category 2</th>
                 <th>Co-occurrences</th>
-                <th>Lift</th>
+                <th>Lift<span class="tip">?<span class="tip-text">Lift = how much more likely these categories are bought together vs. chance. Lift of 3.0 means 3x more likely than random. Above 2.0 (green) is a strong bundling signal.</span></span></th>
             </tr>
         </thead>
         <tbody>
             {% for b in top_bundles %}
             <tr>
-                <td>{{ b['category_1'] }}</td>
-                <td>{{ b['category_2'] }}</td>
+                <td><a href="/products?category={{ b['category_1'] }}">{{ b['category_1'] }}</a></td>
+                <td><a href="/products?category={{ b['category_2'] }}">{{ b['category_2'] }}</a></td>
                 <td>{{ b['co_count'] }}</td>
-                <td>{{ b['lift'] }}</td>
+                <td>
+                    {% if b['lift'] >= 2.0 %}
+                    <span class="badge badge-green">{{ b['lift'] }}</span>
+                    {% elif b['lift'] >= 1.0 %}
+                    <span class="badge badge-yellow">{{ b['lift'] }}</span>
+                    {% else %}
+                    {{ b['lift'] }}
+                    {% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>
@@ -114,7 +135,7 @@
 </div>
 
 <script>
-// Monthly trend (dual axis)
+// Monthly trend
 (function() {
     var data = {{ trend_chart|safe }};
     if (data.labels.length > 0) {
@@ -131,7 +152,7 @@
     }
 })();
 
-// Cluster pie chart
+// Cluster pie
 (function() {
     var data = {{ cluster_chart|safe }};
     Plotly.newPlot('chart-clusters', [{
@@ -139,6 +160,26 @@
         hole: 0.4, textinfo: 'label+percent',
         marker: {colors: ['#0984e3', '#00b894', '#fdcb6e', '#d63031', '#6c5ce7', '#e17055', '#00cec9']}
     }], {margin: {t: 10, b: 10, l: 10, r: 10}, height: 320, showlegend: false}, {responsive: true});
+})();
+
+// Category bundles horizontal bar
+(function() {
+    var data = {{ bundle_chart|safe }};
+    if (data.labels.length > 0) {
+        var colors = data.lifts.map(function(l) {
+            return l >= 2.0 ? '#00b894' : l >= 1.0 ? '#0984e3' : '#b2bec3';
+        });
+        Plotly.newPlot('chart-bundles', [{
+            y: data.labels, x: data.values, type: 'bar', orientation: 'h',
+            marker: {color: colors},
+            text: data.lifts.map(function(v) { return 'lift: ' + v.toFixed(1); }),
+            textposition: 'outside'
+        }], {
+            margin: {t: 10, b: 40, l: 220, r: 80},
+            xaxis: {title: 'Co-occurrences'},
+            height: 380
+        }, {responsive: true});
+    }
 })();
 
 // P(alive) histogram

@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Chat Advisor — AI Recommender{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}">
+
+<div class="chat-container">
+    <div class="chat-header">
+        <div class="chat-header-text">
+            <h1>Business Advisor</h1>
+            <p class="chat-subtitle">Ask anything about your marketplace data</p>
+        </div>
+        <button id="reset-btn" class="btn-reset" title="Start a new conversation">New Conversation</button>
+    </div>
+
+    <div class="chat-messages" id="chat-messages">
+        <div class="message assistant">
+            <div class="message-avatar">AI</div>
+            <div class="message-content">
+                <p>Hi! I'm your AI business advisor. I have access to all your marketplace data including:</p>
+                <ul>
+                    <li><strong>96,478 orders</strong> and customer behavior analysis</li>
+                    <li><strong>2,970 sellers</strong> and revenue concentration data</li>
+                    <li><strong>Customer lifetime value</strong> predictions (BG/NBD + Gamma-Gamma)</li>
+                    <li><strong>Customer segments</strong> (K-Means RFM clustering)</li>
+                    <li><strong>Cross-sell recommendations</strong> (FP-Growth association rules)</li>
+                </ul>
+                <p><strong>Try asking me:</strong></p>
+                <div class="suggestion-chips">
+                    <button class="chip" onclick="askSuggestion(this)">What are my biggest business problems?</button>
+                    <button class="chip" onclick="askSuggestion(this)">Which categories are growing fastest?</button>
+                    <button class="chip" onclick="askSuggestion(this)">Show me my customer segments</button>
+                    <button class="chip" onclick="askSuggestion(this)">What's my customer lifetime value?</button>
+                    <button class="chip" onclick="askSuggestion(this)">Which states have the worst delivery times?</button>
+                    <button class="chip" onclick="askSuggestion(this)">What cross-sell opportunities exist?</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="chat-input-area">
+        <div class="chat-loading" id="chat-loading" style="display: none;">
+            <div class="loading-dots">
+                <span></span><span></span><span></span>
+            </div>
+            <span>Analyzing your data...</span>
+        </div>
+        <form id="chat-form">
+            <textarea id="chat-input" placeholder="Ask me about your business data..." rows="1" maxlength="1000"></textarea>
+            <button type="submit" id="send-btn" title="Send message">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                </svg>
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+var chatMessages = document.getElementById('chat-messages');
+var chatForm = document.getElementById('chat-form');
+var chatInput = document.getElementById('chat-input');
+var sendBtn = document.getElementById('send-btn');
+var resetBtn = document.getElementById('reset-btn');
+var chatLoading = document.getElementById('chat-loading');
+
+// Auto-resize textarea
+chatInput.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+// Submit message
+chatForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    var message = chatInput.value.trim();
+    if (!message) return;
+    sendMessage(message);
+});
+
+// Enter to send, Shift+Enter for newline
+chatInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        chatForm.dispatchEvent(new Event('submit'));
+    }
+});
+
+// Suggestion chip click
+function askSuggestion(el) {
+    sendMessage(el.textContent);
+}
+
+// Send message
+function sendMessage(message) {
+    addMessage('user', message);
+    chatInput.value = '';
+    chatInput.style.height = 'auto';
+    setLoading(true);
+
+    // Remove suggestion chips after first message
+    var chips = document.querySelector('.suggestion-chips');
+    if (chips) chips.remove();
+
+    fetch('/api/chat/message', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({message: message})
+    })
+    .then(function(res) {
+        if (!res.ok) throw new Error('Request failed');
+        return res.json();
+    })
+    .then(function(data) {
+        if (data.error) {
+            addMessage('assistant', 'Sorry, an error occurred: ' + data.error);
+        } else {
+            addMessage('assistant', data.response);
+        }
+    })
+    .catch(function(err) {
+        addMessage('assistant', 'Sorry, I encountered a connection error. Please try again.');
+        console.error('Chat error:', err);
+    })
+    .finally(function() {
+        setLoading(false);
+    });
+}
+
+// Reset conversation
+resetBtn.addEventListener('click', function() {
+    if (!confirm('Start a new conversation? Chat history will be cleared.')) return;
+    fetch('/api/chat/reset', {method: 'POST'})
+    .then(function() {
+        chatMessages.innerHTML = '';
+        addMessage('assistant', 'Conversation reset! How can I help you with your marketplace data?');
+    });
+});
+
+// Add message to chat
+function addMessage(role, content) {
+    var msg = document.createElement('div');
+    msg.className = 'message ' + role;
+
+    var avatar = document.createElement('div');
+    avatar.className = 'message-avatar';
+    avatar.textContent = role === 'user' ? 'You' : 'AI';
+
+    var body = document.createElement('div');
+    body.className = 'message-content';
+    body.innerHTML = formatMessage(content);
+
+    msg.appendChild(avatar);
+    msg.appendChild(body);
+    chatMessages.appendChild(msg);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+// Format message with markdown-like rendering
+function formatMessage(text) {
+    // Escape HTML
+    text = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    // Bold
+    text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+    // Italic
+    text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+
+    // Bullet lists
+    text = text.replace(/^[-•] (.+)$/gm, '<li>$1</li>');
+    text = text.replace(/(<li>.*?<\/li>(\s*<li>.*?<\/li>)*)/gs, '<ul>$1</ul>');
+
+    // Numbered lists
+    text = text.replace(/^\d+\.\s+(.+)$/gm, '<li>$1</li>');
+
+    // Headers (### or ##)
+    text = text.replace(/^###\s+(.+)$/gm, '<strong style="font-size:1.05em;">$1</strong>');
+    text = text.replace(/^##\s+(.+)$/gm, '<strong style="font-size:1.1em;">$1</strong>');
+
+    // Paragraphs (double newline)
+    text = text.replace(/\n\n/g, '</p><p>');
+
+    // Single newlines
+    text = text.replace(/\n/g, '<br>');
+
+    // Wrap in paragraph
+    text = '<p>' + text + '</p>';
+
+    // Clean up empty paragraphs
+    text = text.replace(/<p>\s*<\/p>/g, '');
+
+    // Highlight R$ amounts
+    text = text.replace(/R\$([\d,]+\.?\d*)/g, '<span class="currency">R$$1</span>');
+
+    return text;
+}
+
+// Loading state
+function setLoading(on) {
+    chatLoading.style.display = on ? 'flex' : 'none';
+    chatInput.disabled = on;
+    sendBtn.disabled = on;
+    if (!on) chatInput.focus();
+}
+</script>
+{% endblock %}

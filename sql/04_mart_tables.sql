@@ -154,7 +154,7 @@ SELECT
     -- Time-based features
     co.first_purchase_ts,
     co.last_purchase_ts,
-    EXTRACT(EPOCH FROM (NOW() - co.last_purchase_ts)) / 86400.0 AS days_since_last_purchase,
+    EXTRACT(EPOCH FROM ((SELECT MAX(purchase_ts) FROM mart.order_fact) - co.last_purchase_ts)) / 86400.0 AS days_since_last_purchase,
     EXTRACT(EPOCH FROM (co.last_purchase_ts - co.first_purchase_ts)) / 86400.0 AS customer_tenure_days,
 
     -- Category preference

@@ -312,3 +312,341 @@ table td {
     color: #0984e3;
 }
 
+/* === Tab Navigation === */
+.tab-nav {
+    display: flex;
+    gap: 0;
+    border-bottom: 2px solid #dfe6e9;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.tab-btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: #636e72;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    transition: all 0.2s;
+}
+
+.tab-btn.active {
+    color: #0984e3;
+    border-bottom-color: #0984e3;
+    font-weight: 600;
+}
+
+.tab-btn:hover {
+    color: #2d3436;
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+/* === Filter Bar === */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-end;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.filter-group label {
+    font-size: 0.8rem;
+    color: #636e72;
+    font-weight: 600;
+}
+
+.filter-group select,
+.filter-group input[type="number"] {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #dfe6e9;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    min-width: 140px;
+}
+
+.filter-btn {
+    display: inline-block;
+    padding: 0.5rem 1.25rem;
+    background: #0984e3;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background 0.2s;
+}
+
+.filter-btn:hover {
+    background: #0770c9;
+}
+
+/* === Bundle Cards === */
+.bundle-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.bundle-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    border-top: 4px solid #dfe6e9;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.bundle-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+}
+
+.bundle-card.tier-starter { border-top-color: #00b894; }
+.bundle-card.tier-value { border-top-color: #0984e3; }
+.bundle-card.tier-premium { border-top-color: #6c5ce7; }
+
+.bundle-tier-badge {
+    display: inline-block;
+    padding: 0.2rem 0.8rem;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 0.75rem;
+}
+
+.tier-starter .bundle-tier-badge { background: #e8f5e9; color: #00b894; }
+.tier-value .bundle-tier-badge { background: #e3f2fd; color: #0984e3; }
+.tier-premium .bundle-tier-badge { background: #ede7f6; color: #6c5ce7; }
+
+.bundle-categories {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+
+.bundle-cat {
+    background: #f5f6fa;
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.bundle-plus {
+    color: #b2bec3;
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.bundle-pricing {
+    text-align: center;
+    margin: 1rem 0;
+    padding: 0.75rem;
+    background: #f5f6fa;
+    border-radius: 8px;
+}
+
+.bundle-original-price {
+    text-decoration: line-through;
+    color: #b2bec3;
+    font-size: 0.85rem;
+}
+
+.bundle-price {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #2d3436;
+}
+
+.bundle-discount {
+    font-size: 0.8rem;
+    color: #00b894;
+    font-weight: 600;
+}
+
+.bundle-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.bundle-stat {
+    padding: 0.4rem 0;
+}
+
+.stat-label {
+    display: block;
+    font-size: 0.72rem;
+    color: #636e72;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.stat-value {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.bundle-target {
+    font-size: 0.78rem;
+    color: #636e72;
+    border-top: 1px solid #f0f0f0;
+    padding-top: 0.5rem;
+    margin-top: 0.25rem;
+}
+
+/* === Action Cards === */
+.action-card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    margin-bottom: 1rem;
+    border-left: 4px solid #dfe6e9;
+}
+
+.action-card.priority-high { border-left-color: #d63031; }
+.action-card.priority-medium { border-left-color: #fdcb6e; }
+.action-card.priority-low { border-left-color: #00b894; }
+
+.action-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0.5rem;
+}
+
+.action-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #2d3436;
+}
+
+.action-badges {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.action-description {
+    font-size: 0.88rem;
+    color: #636e72;
+    margin-bottom: 0.75rem;
+    line-height: 1.5;
+}
+
+.action-metrics {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.action-metric {
+    font-size: 0.82rem;
+}
+
+.action-metric .metric-label {
+    color: #636e72;
+}
+
+.action-metric .metric-value {
+    font-weight: 700;
+    color: #2d3436;
+}
+
+.action-metric .metric-value.impact {
+    color: #00b894;
+}
+
+/* === Simulator Controls === */
+.sim-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.sim-control-group {
+    background: #f5f6fa;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+}
+
+.sim-control-group label {
+    display: block;
+    font-size: 0.85rem;
+    color: #636e72;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+}
+
+.sim-control-group select {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #dfe6e9;
+    border-radius: 6px;
+    font-size: 0.9rem;
+}
+
+.sim-slider {
+    width: 100%;
+    accent-color: #0984e3;
+    margin-top: 0.25rem;
+}
+
+.sim-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #0984e3;
+    margin-top: 0.25rem;
+}
+
+.sim-btn {
+    display: inline-block;
+    padding: 0.75rem 2rem;
+    background: #0984e3;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+    margin-bottom: 1.5rem;
+}
+
+.sim-btn:hover {
+    background: #0770c9;
+}
+
+.sim-results {
+    display: none;
+}
+
+.sim-results.active {
+    display: block;
+}
+

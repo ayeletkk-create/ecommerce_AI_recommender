@@ -31,11 +31,17 @@ def create_app():
     from app.routes.customers import customers_bp
     from app.routes.marketplace import marketplace_bp
     from app.routes.chat import chat_bp
+    from app.routes.bundles import bundles_bp
+    from app.routes.actions import actions_bp
+    from app.routes.simulator import simulator_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(products_bp)
     app.register_blueprint(customers_bp)
     app.register_blueprint(marketplace_bp)
+    app.register_blueprint(bundles_bp)
+    app.register_blueprint(actions_bp)
+    app.register_blueprint(simulator_bp)
     app.register_blueprint(chat_bp)
 
     return app

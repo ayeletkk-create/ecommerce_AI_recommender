@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Action Plans — AI Recommender{% endblock %}
+{% block content %}
+<h1>Action Plans</h1>
+<div class="page-intro">
+    Auto-generated <strong>prioritized business actions</strong> based on all ML model outputs. Each action shows <strong>expected revenue impact</strong>, effort level, and confidence score. Actions are grouped by type: win-back campaigns, bundle promotions, cluster strategies, category opportunities, and delivery improvements. <strong>Focus on High-priority, Low-effort actions first</strong> — these are your quick wins.
+</div>
+
+<!-- KPI Row -->
+<div class="kpi-row">
+    <div class="kpi-card">
+        <div class="label">Total Actions<span class="tip">?<span class="tip-text">Number of distinct actionable recommendations generated from your ML models and marketplace data.</span></span></div>
+        <div class="value">{{ summary['total_actions'] }}</div>
+        <div class="sub">Across 5 categories</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Total Estimated Impact<span class="tip">?<span class="tip-text">Sum of projected revenue impact across all actions. Based on conservative assumptions (10% reactivation, 15% adoption). Actual results may vary.</span></span></div>
+        <div class="value">{{ summary['total_impact']|brl }}</div>
+        <div class="sub">Conservative estimate</div>
+    </div>
+    <div class="kpi-card kpi-alert">
+        <div class="label">High Priority<span class="tip">?<span class="tip-text">Actions with estimated impact above R$5,000 or critical business urgency. Address these first.</span></span></div>
+        <div class="value">{{ summary['priority_counts'].get('High', 0) }}</div>
+        <div class="sub">Requires immediate attention</div>
+    </div>
+    <div class="kpi-card" style="border-left: 4px solid #00b894;">
+        <div class="label">Quick Wins<span class="tip">?<span class="tip-text">High or Medium priority actions with Low effort — these deliver the best ROI for your time. Start here.</span></span></div>
+        <div class="value">{{ summary['quick_wins'] }}</div>
+        <div class="sub">High impact + Low effort</div>
+    </div>
+</div>
+
+<!-- Overview Charts -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3 class="h-tip">Estimated Impact by Action Type<span class="tip">?<span class="tip-text">Total projected R$ impact grouped by action category. Longer bars = higher potential revenue. Focus resources on the highest-impact categories.</span></span></h3>
+        <div id="chart-impact"></div>
+    </div>
+    <div class="chart-card">
+        <h3 class="h-tip">Priority Distribution<span class="tip">?<span class="tip-text">How actions break down by urgency. A high proportion of "High" priority actions means significant untapped opportunities — or risks that need addressing.</span></span></h3>
+        <div id="chart-priority"></div>
+    </div>
+</div>
+
+<!-- Tab Navigation -->
+<div class="info-card">
+    <div class="tab-nav">
+        <button class="tab-btn active" onclick="switchTab('winback')">Win-Back ({{ data['winback']|length }})</button>
+        <button class="tab-btn" onclick="switchTab('bundles')">Bundles ({{ data['bundles']|length }})</button>
+        <button class="tab-btn" onclick="switchTab('clusters')">Cluster Strategies ({{ data['cluster_strategies']|length }})</button>
+        <button class="tab-btn" onclick="switchTab('categories')">Categories ({{ data['category_opportunities']|length }})</button>
+        <button class="tab-btn" onclick="switchTab('delivery')">Delivery ({{ data['delivery_improvements']|length }})</button>
+    </div>
+
+    <!-- Win-Back Tab -->
+    <div id="tab-winback" class="tab-content active">
+        <div class="guide"><strong>Win-back campaigns</strong> target repeat customers whose P(alive) has dropped to 15-40%. These customers have purchase history but are at risk of leaving. A personalized email with a discount on their preferred category can recover significant revenue.</div>
+        {% for a in data['winback'] %}
+        <div class="action-card priority-{{ a.priority|lower }}">
+            <div class="action-header">
+                <div class="action-title">{{ a.title }}</div>
+                <div class="action-badges">
+                    <span class="badge {% if a.priority == 'High' %}badge-red{% elif a.priority == 'Medium' %}badge-yellow{% else %}badge-green{% endif %}">{{ a.priority }}</span>
+                    <span class="badge badge-blue">{{ a.effort }} Effort</span>
+                </div>
+            </div>
+            <div class="action-description">{{ a.description }}</div>
+            <div class="action-metrics">
+                <div class="action-metric"><span class="metric-label">Affected: </span><span class="metric-value">{{ a.affected_customers }} customers</span></div>
+                <div class="action-metric"><span class="metric-label">Est. Impact: </span><span class="metric-value impact">{{ a.estimated_impact_brl|brl }}</span></div>
+                <div class="action-metric"><span class="metric-label">Confidence: </span><span class="metric-value">{{ a.confidence }}%</span></div>
+            </div>
+        </div>
+        {% endfor %}
+        {% if not data['winback'] %}
+        <p style="color: #636e72; padding: 1rem;">No win-back actions generated. This may mean no repeat customers are in the at-risk P(alive) range.</p>
+        {% endif %}
+    </div>
+
+    <!-- Bundles Tab -->
+    <div id="tab-bundles" class="tab-content">
+        <div class="guide"><strong>Bundle promotions</strong> pair categories with strong co-purchase signals (high lift). Promoting these bundles with a small discount can increase AOV significantly. See the <a href="/bundles">Smart Bundles page</a> for full bundle cards with pricing.</div>
+        {% for a in data['bundles'] %}
+        <div class="action-card priority-{{ a.priority|lower }}">
+            <div class="action-header">
+                <div class="action-title">{{ a.title }}</div>
+                <div class="action-badges">
+                    <span class="badge {% if a.priority == 'High' %}badge-red{% elif a.priority == 'Medium' %}badge-yellow{% else %}badge-green{% endif %}">{{ a.priority }}</span>
+                    <span class="badge badge-blue">{{ a.effort }} Effort</span>
+                </div>
+            </div>
+            <div class="action-description">{{ a.description }}</div>
+            <div class="action-metrics">
+                <div class="action-metric"><span class="metric-label">Monthly Orders: </span><span class="metric-value">~{{ a.affected_orders }}</span></div>
+                <div class="action-metric"><span class="metric-label">Est. Impact: </span><span class="metric-value impact">{{ a.estimated_impact_brl|brl }}</span></div>
+                <div class="action-metric"><span class="metric-label">Lift: </span><span class="metric-value">{{ a.lift }}</span></div>
+            </div>
+        </div>
+        {% endfor %}
+        {% if not data['bundles'] %}
+        <p style="color: #636e72; padding: 1rem;">No bundle actions generated.</p>
+        {% endif %}
+    </div>
+
+    <!-- Cluster Strategies Tab -->
+    <div id="tab-clusters" class="tab-content">
+        <div class="guide"><strong>Cluster-specific strategies</strong> are tailored to each customer segment's behavior profile. Champions need retention, At Risk need re-engagement, and New Customers need onboarding guidance.</div>
+        {% for a in data['cluster_strategies'] %}
+        <div class="action-card priority-{{ a.priority|lower }}">
+            <div class="action-header">
+                <div class="action-title">{{ a.title }}</div>
+                <div class="action-badges">
+                    <span class="badge {% if a.priority == 'High' %}badge-red{% elif a.priority == 'Medium' %}badge-yellow{% else %}badge-green{% endif %}">{{ a.priority }}</span>
+                    <span class="badge badge-blue">{{ a.effort }} Effort</span>
+                </div>
+            </div>
+            <div class="action-description">{{ a.description }}</div>
+            <div class="action-metrics">
+                <div class="action-metric"><span class="metric-label">Customers: </span><span class="metric-value">{{ '{:,}'.format(a.affected_customers) }}</span></div>
+                <div class="action-metric"><span class="metric-label">Est. Impact: </span><span class="metric-value impact">{{ a.estimated_impact_brl|brl }}</span></div>
+                <div class="action-metric"><span class="metric-label">Avg Monetary: </span><span class="metric-value">{{ a.avg_monetary|brl }}</span></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Categories Tab -->
+    <div id="tab-categories" class="tab-content">
+        <div class="guide"><strong>Category opportunities</strong> — invest in growing categories (high demand) and investigate declining ones (may need promotion, pricing adjustment, or sunsetting).</div>
+        {% for a in data['category_opportunities'] %}
+        <div class="action-card priority-{{ a.priority|lower }}">
+            <div class="action-header">
+                <div class="action-title">{{ a.title }}</div>
+                <div class="action-badges">
+                    <span class="badge {% if a.direction == 'growing' %}badge-green{% else %}badge-red{% endif %}">{{ a.direction|title }}</span>
+                    <span class="badge {% if a.priority == 'High' %}badge-red{% elif a.priority == 'Medium' %}badge-yellow{% else %}badge-green{% endif %}">{{ a.priority }}</span>
+                </div>
+            </div>
+            <div class="action-description">{{ a.description }}</div>
+            <div class="action-metrics">
+                <div class="action-metric"><span class="metric-label">Growth: </span><span class="metric-value {% if a.growth_pct > 0 %}impact{% endif %}">{{ a.growth_pct }}%</span></div>
+                <div class="action-metric"><span class="metric-label">Est. Impact: </span><span class="metric-value impact">{{ a.estimated_impact_brl|brl }}</span></div>
+            </div>
+        </div>
+        {% endfor %}
+        {% if not data['category_opportunities'] %}
+        <p style="color: #636e72; padding: 1rem;">No category opportunities identified.</p>
+        {% endif %}
+    </div>
+
+    <!-- Delivery Tab -->
+    <div id="tab-delivery" class="tab-content">
+        <div class="guide"><strong>Delivery improvements</strong> — states with avg delivery > 20 days are flagged. Faster delivery correlates with higher repeat rates and customer satisfaction.</div>
+        {% for a in data['delivery_improvements'] %}
+        <div class="action-card priority-{{ a.priority|lower }}">
+            <div class="action-header">
+                <div class="action-title">{{ a.title }}</div>
+                <div class="action-badges">
+                    <span class="badge {% if a.priority == 'High' %}badge-red{% elif a.priority == 'Medium' %}badge-yellow{% else %}badge-green{% endif %}">{{ a.priority }}</span>
+                    <span class="badge badge-blue">{{ a.effort }} Effort</span>
+                </div>
+            </div>
+            <div class="action-description">{{ a.description }}</div>
+            <div class="action-metrics">
+                <div class="action-metric"><span class="metric-label">Orders Affected: </span><span class="metric-value">{{ '{:,}'.format(a.affected_orders) }}</span></div>
+                <div class="action-metric"><span class="metric-label">Est. Impact: </span><span class="metric-value impact">{{ a.estimated_impact_brl|brl }}</span></div>
+                <div class="action-metric"><span class="metric-label">Avg Days: </span><span class="metric-value">{{ a.avg_days }}</span></div>
+            </div>
+        </div>
+        {% endfor %}
+        {% if not data['delivery_improvements'] %}
+        <p style="color: #636e72; padding: 1rem;">No delivery bottlenecks found (all states under 20 days avg).</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Tab switching
+function switchTab(name) {
+    document.querySelectorAll('.tab-content').forEach(function(el) { el.classList.remove('active'); });
+    document.querySelectorAll('.tab-btn').forEach(function(el) { el.classList.remove('active'); });
+    document.getElementById('tab-' + name).classList.add('active');
+    event.target.classList.add('active');
+}
+
+// Impact by type chart
+var impactData = JSON.parse('{{ impact_chart|safe }}');
+Plotly.newPlot('chart-impact', [{
+    x: impactData.values,
+    y: impactData.labels,
+    type: 'bar',
+    orientation: 'h',
+    marker: { color: ['#d63031', '#0984e3', '#6c5ce7', '#00b894', '#fdcb6e'] },
+    text: impactData.values.map(function(v) { return 'R$' + v.toLocaleString('en', {minimumFractionDigits: 0}); }),
+    textposition: 'outside',
+}], {
+    margin: { t: 10, b: 40, l: 180, r: 80 },
+    height: 250,
+    xaxis: { title: 'Estimated Impact (R$)' },
+    yaxis: { autorange: 'reversed' },
+}, { responsive: true, displayModeBar: false });
+
+// Priority distribution chart
+var prioData = JSON.parse('{{ priority_chart|safe }}');
+Plotly.newPlot('chart-priority', [{
+    labels: prioData.labels,
+    values: prioData.values,
+    type: 'pie',
+    hole: 0.4,
+    marker: { colors: prioData.colors },
+    textinfo: 'label+value',
+    textfont: { size: 13 },
+}], {
+    margin: { t: 10, b: 10, l: 10, r: 10 },
+    height: 250,
+    showlegend: false,
+}, { responsive: true, displayModeBar: false });
+</script>
+{% endblock %}

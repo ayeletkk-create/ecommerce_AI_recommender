@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Smart Bundles — AI Recommender{% endblock %}
+{% block content %}
+<h1>Smart Bundle Builder</h1>
+<div class="page-intro">
+    Auto-generated product bundles based on <strong>co-purchase analysis</strong>. Each bundle combines categories that customers frequently buy together, with <strong>optimized pricing</strong> and <strong>projected revenue</strong>. Bundles are tiered: <strong>Starter</strong> (2 items, 5% off), <strong>Value</strong> (2 items, 10% off), and <strong>Premium</strong> (2-3 items, 15% off). Use these bundles to design promotions that increase Average Order Value.
+</div>
+
+<!-- KPI Row -->
+<div class="kpi-row">
+    <div class="kpi-card">
+        <div class="label">Total Bundles<span class="tip">?<span class="tip-text">Number of viable bundle combinations identified from historical co-purchase patterns. Each bundle has lift >= 1.5 and at least 10 historical co-purchases.</span></span></div>
+        <div class="value">{{ tier_summary['total']['count'] }}</div>
+        <div class="sub">Based on co-purchase analysis</div>
+    </div>
+    <div class="kpi-card" style="border-top: 3px solid #00b894;">
+        <div class="label">Starter Bundles<span class="tip">?<span class="tip-text">Lower-priced bundles (bottom third by price) with a 5% discount. Great for new customers or impulse purchases.</span></span></div>
+        <div class="value">{{ tier_summary['starter']['count'] }}</div>
+        <div class="sub">Avg {{ tier_summary['starter']['avg_price']|brl }}</div>
+    </div>
+    <div class="kpi-card" style="border-top: 3px solid #0984e3;">
+        <div class="label">Value Bundles<span class="tip">?<span class="tip-text">Mid-range bundles (middle third by price) with a 10% discount. The sweet spot for most customers — good value without a large commitment.</span></span></div>
+        <div class="value">{{ tier_summary['value']['count'] }}</div>
+        <div class="sub">Avg {{ tier_summary['value']['avg_price']|brl }}</div>
+    </div>
+    <div class="kpi-card" style="border-top: 3px solid #6c5ce7;">
+        <div class="label">Premium Bundles<span class="tip">?<span class="tip-text">Higher-priced bundles (top third by price) with 15% discount and up to 3 categories. Target Champions and Loyal customers for maximum AOV impact.</span></span></div>
+        <div class="value">{{ tier_summary['premium']['count'] }}</div>
+        <div class="sub">Avg {{ tier_summary['premium']['avg_price']|brl }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="label">Projected Revenue/mo<span class="tip">?<span class="tip-text">Total estimated monthly revenue if all bundles were promoted, based on historical co-purchase volume. Conservative estimate using actual co-occurrence frequency.</span></span></div>
+        <div class="value">{{ tier_summary['total']['total_projected_revenue']|brl }}</div>
+        <div class="sub">All bundles combined</div>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="info-card">
+    <div class="guide"><strong>Filter bundles</strong> by tier, category, or price range. Click "Apply" to update the results below.</div>
+    <form method="GET" action="/bundles" class="filter-bar">
+        <div class="filter-group">
+            <label>Tier</label>
+            <select name="tier">
+                <option value="">All Tiers</option>
+                <option value="starter" {{ 'selected' if selected_tier == 'starter' }}>Starter</option>
+                <option value="value" {{ 'selected' if selected_tier == 'value' }}>Value</option>
+                <option value="premium" {{ 'selected' if selected_tier == 'premium' }}>Premium</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Category</label>
+            <select name="category">
+                <option value="">All Categories</option>
+                {% for cat in categories %}
+                <option value="{{ cat }}" {{ 'selected' if selected_category == cat }}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Min Price (R$)</label>
+            <input type="number" name="price_min" step="10" placeholder="0" value="{{ selected_price_min or '' }}">
+        </div>
+        <div class="filter-group">
+            <label>Max Price (R$)</label>
+            <input type="number" name="price_max" step="10" placeholder="9999" value="{{ selected_price_max or '' }}">
+        </div>
+        <div class="filter-group">
+            <label>&nbsp;</label>
+            <button type="submit" class="filter-btn">Apply Filters</button>
+        </div>
+        {% if selected_tier or selected_category or selected_price_min or selected_price_max %}
+        <div class="filter-group">
+            <label>&nbsp;</label>
+            <a href="/bundles" class="filter-btn" style="background: #636e72; text-decoration: none; text-align: center;">Clear</a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Charts Row -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3 class="h-tip">Bundle Distribution by Tier<span class="tip">?<span class="tip-text">How bundles are distributed across price tiers. A healthy mix means you have promotions for every customer segment — from budget-conscious to premium shoppers.</span></span></h3>
+        <div id="chart-tier"></div>
+    </div>
+    <div class="chart-card">
+        <h3 class="h-tip">Top 10 Bundles by Projected Revenue<span class="tip">?<span class="tip-text">The highest-potential bundles ranked by estimated monthly revenue. Focus promotion efforts on these first — they have the strongest co-purchase signal and highest value.</span></span></h3>
+        <div id="chart-revenue"></div>
+    </div>
+</div>
+
+<!-- Bundle Cards -->
+<div class="info-card">
+    <h3>{{ bundles|length }} Bundle{{ 's' if bundles|length != 1 }} Found</h3>
+    <div class="guide"><strong>Each card shows a bundle opportunity:</strong> the categories involved, original vs. bundle price, co-purchase strength (lift), estimated monthly volume, and projected revenue. Higher lift = stronger buying pattern.</div>
+</div>
+
+<div class="bundle-grid">
+    {% for b in bundles %}
+    <div class="bundle-card tier-{{ b.tier }}">
+        <div class="bundle-tier-badge">{{ b.tier|upper }}</div>
+        <div class="bundle-categories">
+            <span class="bundle-cat">{{ b.category_1 }}</span>
+            <span class="bundle-plus">+</span>
+            <span class="bundle-cat">{{ b.category_2 }}</span>
+            {% if b.category_3 %}
+            <span class="bundle-plus">+</span>
+            <span class="bundle-cat">{{ b.category_3 }}</span>
+            {% endif %}
+        </div>
+        <div class="bundle-pricing">
+            <div class="bundle-original-price">{{ b.combined_price|brl }}</div>
+            <div class="bundle-price">{{ b.bundle_price|brl }}</div>
+            <div class="bundle-discount">-{{ b.discount_pct }}% bundle discount</div>
+        </div>
+        <div class="bundle-stats">
+            <div class="bundle-stat">
+                <span class="stat-label">Lift Score</span>
+                <span class="stat-value"><span class="badge {% if b.lift >= 3 %}badge-green{% elif b.lift >= 2 %}badge-yellow{% else %}badge-blue{% endif %}">{{ b.lift }}</span></span>
+            </div>
+            <div class="bundle-stat">
+                <span class="stat-label">Co-Purchases</span>
+                <span class="stat-value">{{ b.co_count }}</span>
+            </div>
+            <div class="bundle-stat">
+                <span class="stat-label">Est. Volume/mo</span>
+                <span class="stat-value">~{{ b.estimated_monthly_volume }}</span>
+            </div>
+            <div class="bundle-stat">
+                <span class="stat-label">Revenue/mo</span>
+                <span class="stat-value" style="color: #00b894; font-weight: 700;">{{ b.projected_monthly_revenue|brl }}</span>
+            </div>
+        </div>
+        <div class="bundle-target">{{ b.target_audience }}</div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if not bundles %}
+<div class="info-card" style="text-align: center; padding: 3rem;">
+    <p style="color: #636e72; font-size: 1.1rem;">No bundles match your filters. Try broadening your criteria.</p>
+</div>
+{% endif %}
+
+<script>
+// Tier distribution chart
+var tierData = JSON.parse('{{ tier_chart|safe }}');
+Plotly.newPlot('chart-tier', [{
+    labels: tierData.labels,
+    values: tierData.values,
+    type: 'pie',
+    hole: 0.4,
+    marker: { colors: tierData.colors },
+    textinfo: 'label+value',
+    textfont: { size: 13 },
+}], {
+    margin: { t: 10, b: 10, l: 10, r: 10 },
+    height: 300,
+    showlegend: false,
+}, { responsive: true, displayModeBar: false });
+
+// Top 10 revenue chart
+var revData = JSON.parse('{{ revenue_chart|safe }}');
+var revColors = revData.lifts.map(function(l) {
+    return l >= 3 ? '#00b894' : l >= 2 ? '#fdcb6e' : '#0984e3';
+});
+Plotly.newPlot('chart-revenue', [{
+    x: revData.values,
+    y: revData.labels,
+    type: 'bar',
+    orientation: 'h',
+    marker: { color: revColors },
+    text: revData.values.map(function(v) { return 'R$' + v.toLocaleString('en', {minimumFractionDigits: 0}); }),
+    textposition: 'outside',
+    hovertemplate: '%{y}<br>Revenue: R$%{x:,.0f}<br>Lift: %{customdata:.2f}<extra></extra>',
+    customdata: revData.lifts,
+}], {
+    margin: { t: 10, b: 40, l: 200, r: 80 },
+    height: Math.max(300, revData.labels.length * 35),
+    xaxis: { title: 'Projected Monthly Revenue (R$)' },
+    yaxis: { autorange: 'reversed' },
+}, { responsive: true, displayModeBar: false });
+</script>
+{% endblock %}

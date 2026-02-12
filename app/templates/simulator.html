@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% block title %}Revenue Simulator — AI Recommender{% endblock %}
+{% block content %}
+<h1>Revenue Simulator</h1>
+<div class="page-intro">
+    Interactive <strong>"What-If" engine</strong> for projecting revenue impact. Select a scenario, adjust the parameters, and click <strong>Simulate</strong> to see projected outcomes. All projections use conservative assumptions based on your ML model outputs. Use this to build business cases for marketing investments, promotions, and operational improvements.
+</div>
+
+<!-- Tab Navigation -->
+<div class="info-card">
+    <div class="tab-nav">
+        <button class="tab-btn active" onclick="switchTab('bundle')">Bundle Promotion</button>
+        <button class="tab-btn" onclick="switchTab('winback')">Win-Back Campaign</button>
+        <button class="tab-btn" onclick="switchTab('aov')">AOV Growth</button>
+        <button class="tab-btn" onclick="switchTab('cluster')">Cluster Investment</button>
+    </div>
+
+    <!-- ═══════ Bundle Promotion Tab ═══════ -->
+    <div id="tab-bundle" class="tab-content active">
+        <div class="guide"><strong>Bundle Promotion Simulator:</strong> Select two categories to bundle, set a discount percentage, and see projected revenue impact. The model uses historical co-purchase data and price elasticity estimates.</div>
+        <div class="sim-controls">
+            <div class="sim-control-group">
+                <label>Category 1</label>
+                <select id="bundle-cat1">
+                    {% for cat in categories %}
+                    <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="sim-control-group">
+                <label>Category 2</label>
+                <select id="bundle-cat2">
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {{ 'selected' if loop.index == 2 }}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="sim-control-group">
+                <label>Discount: <span id="bundle-discount-val" class="sim-value">{{ defaults['default_discount'] }}%</span></label>
+                <input type="range" class="sim-slider" id="bundle-discount" min="5" max="30" step="5" value="{{ defaults['default_discount'] }}"
+                       oninput="document.getElementById('bundle-discount-val').textContent = this.value + '%'">
+            </div>
+            <div class="sim-control-group" style="display: flex; align-items: flex-end;">
+                <button class="sim-btn" onclick="runBundleSim()">Simulate</button>
+            </div>
+        </div>
+        <div id="bundle-results" class="sim-results">
+            <div class="kpi-row" id="bundle-kpis"></div>
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <h3>Sensitivity: Discount % vs. Monthly Revenue Impact</h3>
+                    <div id="bundle-chart"></div>
+                </div>
+                <div class="chart-card">
+                    <h3>Bundle Details</h3>
+                    <div id="bundle-details"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════ Win-Back Tab ═══════ -->
+    <div id="tab-winback" class="tab-content">
+        <div class="guide"><strong>Win-Back Campaign Simulator:</strong> Target customers with low P(alive) — these are repeat buyers who stopped purchasing. Set the P(alive) range and expected reactivation rate to see projected revenue recovery and ROI.</div>
+        <div class="sim-controls">
+            <div class="sim-control-group">
+                <label>Min P(alive): <span id="wb-min-val" class="sim-value">{{ defaults['default_p_alive_min'] }}%</span></label>
+                <input type="range" class="sim-slider" id="wb-min" min="0" max="90" step="5" value="{{ defaults['default_p_alive_min'] }}"
+                       oninput="document.getElementById('wb-min-val').textContent = this.value + '%'">
+            </div>
+            <div class="sim-control-group">
+                <label>Max P(alive): <span id="wb-max-val" class="sim-value">{{ defaults['default_p_alive_max'] }}%</span></label>
+                <input type="range" class="sim-slider" id="wb-max" min="10" max="100" step="5" value="{{ defaults['default_p_alive_max'] }}"
+                       oninput="document.getElementById('wb-max-val').textContent = this.value + '%'">
+            </div>
+            <div class="sim-control-group">
+                <label>Reactivation Rate: <span id="wb-rate-val" class="sim-value">{{ defaults['default_reactivation_rate'] }}%</span></label>
+                <input type="range" class="sim-slider" id="wb-rate" min="5" max="30" step="5" value="{{ defaults['default_reactivation_rate'] }}"
+                       oninput="document.getElementById('wb-rate-val').textContent = this.value + '%'">
+            </div>
+            <div class="sim-control-group" style="display: flex; align-items: flex-end;">
+                <button class="sim-btn" onclick="runWinbackSim()">Simulate</button>
+            </div>
+        </div>
+        <div id="winback-results" class="sim-results">
+            <div class="kpi-row" id="winback-kpis"></div>
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <h3>Sensitivity: Reactivation Rate vs. ROI</h3>
+                    <div id="winback-chart"></div>
+                </div>
+                <div class="chart-card">
+                    <h3>Campaign Economics</h3>
+                    <div id="winback-details"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════ AOV Growth Tab ═══════ -->
+    <div id="tab-aov" class="tab-content">
+        <div class="guide"><strong>AOV Growth Simulator:</strong> Set a target AOV increase and see which bundles are needed to achieve it. The model ranks bundle opportunities by feasibility (based on historical lift and co-purchase volume).</div>
+        <div class="sim-controls">
+            <div class="sim-control-group">
+                <label>Target AOV Increase: <span id="aov-val" class="sim-value">{{ defaults['default_aov_increase'] }}%</span></label>
+                <input type="range" class="sim-slider" id="aov-target" min="5" max="50" step="5" value="{{ defaults['default_aov_increase'] }}"
+                       oninput="document.getElementById('aov-val').textContent = this.value + '%'">
+            </div>
+            <div class="sim-control-group" style="display: flex; align-items: flex-end;">
+                <button class="sim-btn" onclick="runAovSim()">Simulate</button>
+            </div>
+        </div>
+        <div id="aov-results" class="sim-results">
+            <div class="kpi-row" id="aov-kpis"></div>
+            <div class="chart-grid">
+                <div class="chart-card" style="grid-column: 1 / -1;">
+                    <h3>Required Bundles (by AOV Uplift)</h3>
+                    <div id="aov-chart"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════ Cluster Investment Tab ═══════ -->
+    <div id="tab-cluster" class="tab-content">
+        <div class="guide"><strong>Cluster Investment Simulator:</strong> Select a customer cluster and set a marketing budget. The model projects how many customers could upgrade to the next tier and the resulting CLV increase.</div>
+        <div class="sim-controls">
+            <div class="sim-control-group">
+                <label>Customer Cluster</label>
+                <select id="cluster-select">
+                </select>
+            </div>
+            <div class="sim-control-group">
+                <label>Budget: <span id="cluster-budget-val" class="sim-value">R${{ '{:,.0f}'.format(defaults['default_budget']) }}</span></label>
+                <input type="range" class="sim-slider" id="cluster-budget" min="1000" max="100000" step="1000" value="{{ defaults['default_budget'] }}"
+                       oninput="document.getElementById('cluster-budget-val').textContent = 'R$' + parseInt(this.value).toLocaleString('en')">
+            </div>
+            <div class="sim-control-group" style="display: flex; align-items: flex-end;">
+                <button class="sim-btn" onclick="runClusterSim()">Simulate</button>
+            </div>
+        </div>
+        <div id="cluster-results" class="sim-results">
+            <div class="kpi-row" id="cluster-kpis"></div>
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <h3>Sensitivity: Budget vs. ROI</h3>
+                    <div id="cluster-chart"></div>
+                </div>
+                <div class="chart-card">
+                    <h3>Cluster Upgrade Details</h3>
+                    <div id="cluster-details"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ── Helpers ──
+function switchTab(name) {
+    document.querySelectorAll('.tab-content').forEach(function(el) { el.classList.remove('active'); });
+    document.querySelectorAll('.tab-btn').forEach(function(el) { el.classList.remove('active'); });
+    document.getElementById('tab-' + name).classList.add('active');
+    event.target.classList.add('active');
+}
+
+function brl(v) { return 'R$' + Number(v).toLocaleString('en', {minimumFractionDigits: 0, maximumFractionDigits: 0}); }
+
+function kpiCard(label, value, sub) {
+    return '<div class="kpi-card"><div class="label">' + label + '</div><div class="value">' + value + '</div><div class="sub">' + sub + '</div></div>';
+}
+
+async function fetchSim(endpoint, body) {
+    var res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body),
+    });
+    return await res.json();
+}
+
+// ── Populate cluster dropdown ──
+var clusters = JSON.parse('{{ clusters|safe }}');
+var clusterSelect = document.getElementById('cluster-select');
+clusters.forEach(function(c) {
+    var opt = document.createElement('option');
+    opt.value = c.cluster;
+    opt.textContent = (c.name || 'Cluster ' + c.cluster) + ' (' + c.size + ' customers)';
+    clusterSelect.appendChild(opt);
+});
+
+// ── Bundle Simulation ──
+async function runBundleSim() {
+    var data = await fetchSim('/api/simulate/bundle', {
+        category_1: document.getElementById('bundle-cat1').value,
+        category_2: document.getElementById('bundle-cat2').value,
+        discount_pct: parseInt(document.getElementById('bundle-discount').value),
+    });
+    if (data.error) { alert(data.error); return; }
+
+    document.getElementById('bundle-results').classList.add('active');
+    document.getElementById('bundle-kpis').innerHTML =
+        kpiCard('Bundle Price', brl(data.bundle_price), data.discount_pct + '% off ' + brl(data.combined_price)) +
+        kpiCard('Projected Orders/mo', data.projected_monthly_bundles, '+' + data.additional_monthly_orders + ' additional') +
+        kpiCard('Monthly Impact', brl(data.monthly_revenue_impact), 'Annual: ' + brl(data.annual_revenue_impact)) +
+        kpiCard('Lift Score', data.lift, data.historical_co_count + ' historical co-purchases');
+
+    Plotly.newPlot('bundle-chart', [{
+        x: data.chart_data.discount_pcts,
+        y: data.chart_data.projected_revenue,
+        type: 'scatter',
+        mode: 'lines+markers',
+        line: { color: '#0984e3', width: 3 },
+        marker: { size: 8 },
+        hovertemplate: 'Discount: %{x}%<br>Revenue Impact: ' + 'R$%{y:,.0f}<extra></extra>',
+    }], {
+        margin: { t: 10, b: 50, l: 80, r: 20 },
+        height: 280,
+        xaxis: { title: 'Discount %', dtick: 5 },
+        yaxis: { title: 'Monthly Revenue Impact (R$)' },
+    }, { responsive: true, displayModeBar: false });
+
+    document.getElementById('bundle-details').innerHTML =
+        '<table><tr><th>Metric</th><th>Value</th></tr>' +
+        '<tr><td>' + data.category_1 + ' avg price</td><td>' + brl(data.avg_price_1) + '</td></tr>' +
+        '<tr><td>' + data.category_2 + ' avg price</td><td>' + brl(data.avg_price_2) + '</td></tr>' +
+        '<tr><td>Combined price</td><td>' + brl(data.combined_price) + '</td></tr>' +
+        '<tr><td>Bundle price</td><td><strong>' + brl(data.bundle_price) + '</strong></td></tr>' +
+        '<tr><td>Current AOV</td><td>' + brl(data.current_aov) + '</td></tr>' +
+        '<tr><td>AOV increase</td><td style="color:#00b894;font-weight:700;">' + brl(data.aov_increase) + '</td></tr>' +
+        '<tr><td>Baseline monthly bundles</td><td>' + data.baseline_monthly_bundles + '</td></tr>' +
+        '<tr><td>Historical co-purchases</td><td>' + data.historical_co_count + '</td></tr>' +
+        '</table>';
+}
+
+// ── Win-Back Simulation ──
+async function runWinbackSim() {
+    var data = await fetchSim('/api/simulate/winback', {
+        p_alive_min: parseInt(document.getElementById('wb-min').value) / 100,
+        p_alive_max: parseInt(document.getElementById('wb-max').value) / 100,
+        reactivation_rate: parseInt(document.getElementById('wb-rate').value),
+    });
+
+    document.getElementById('winback-results').classList.add('active');
+    document.getElementById('winback-kpis').innerHTML =
+        kpiCard('Target Customers', data.target_customers.toLocaleString(), 'P(alive) ' + (data.p_alive_min * 100).toFixed(0) + '-' + (data.p_alive_max * 100).toFixed(0) + '%') +
+        kpiCard('Recovered Revenue', brl(data.recovered_revenue), data.reactivation_rate_pct + '% reactivation') +
+        kpiCard('Campaign Cost', brl(data.cost_estimate), 'R$2.50 per email') +
+        kpiCard('ROI', data.roi_pct + '%', data.roi_pct > 0 ? 'Profitable' : 'Negative ROI');
+
+    var cd = data.chart_data;
+    Plotly.newPlot('winback-chart', [
+        { x: cd.reactivation_rates, y: cd.roi, type: 'scatter', mode: 'lines+markers', name: 'ROI %', line: { color: '#00b894', width: 3 }, marker: { size: 8 }, yaxis: 'y' },
+        { x: cd.reactivation_rates, y: cd.recovered_revenue, type: 'bar', name: 'Recovered R$', marker: { color: '#0984e3', opacity: 0.4 }, yaxis: 'y2' },
+    ], {
+        margin: { t: 10, b: 50, l: 60, r: 60 },
+        height: 280,
+        xaxis: { title: 'Reactivation Rate %', dtick: 5 },
+        yaxis: { title: 'ROI %', side: 'left' },
+        yaxis2: { title: 'Recovered Revenue (R$)', side: 'right', overlaying: 'y' },
+        showlegend: true,
+        legend: { x: 0, y: 1.1, orientation: 'h' },
+    }, { responsive: true, displayModeBar: false });
+
+    document.getElementById('winback-details').innerHTML =
+        '<table><tr><th>Metric</th><th>Value</th></tr>' +
+        '<tr><td>Total CLV at risk</td><td>' + brl(data.total_clv_at_risk) + '</td></tr>' +
+        '<tr><td>Average CLV per customer</td><td>' + brl(data.avg_clv) + '</td></tr>' +
+        '<tr><td>Target customers</td><td>' + data.target_customers.toLocaleString() + '</td></tr>' +
+        '<tr><td>Reactivation rate</td><td>' + data.reactivation_rate_pct + '%</td></tr>' +
+        '<tr><td>Recovered revenue</td><td style="color:#00b894;font-weight:700;">' + brl(data.recovered_revenue) + '</td></tr>' +
+        '<tr><td>Campaign cost</td><td>' + brl(data.cost_estimate) + '</td></tr>' +
+        '<tr><td>Net profit</td><td style="font-weight:700;">' + brl(data.recovered_revenue - data.cost_estimate) + '</td></tr>' +
+        '</table>';
+}
+
+// ── AOV Growth Simulation ──
+async function runAovSim() {
+    var data = await fetchSim('/api/simulate/aov', {
+        target_increase_pct: parseInt(document.getElementById('aov-target').value),
+    });
+
+    document.getElementById('aov-results').classList.add('active');
+    document.getElementById('aov-kpis').innerHTML =
+        kpiCard('Current AOV', brl(data.current_aov), '') +
+        kpiCard('Target AOV', brl(data.target_aov), '+' + data.target_increase_pct + '%') +
+        kpiCard('Monthly Impact', brl(data.monthly_revenue_impact), 'Annual: ' + brl(data.annual_revenue_impact)) +
+        kpiCard('Bundles Needed', data.recommended_bundles.length, data.achievable ? 'Target achievable' : 'May need more bundles');
+
+    var cd = data.chart_data;
+    var barColors = cd.feasibility.map(function(f) { return f >= 70 ? '#00b894' : f >= 40 ? '#fdcb6e' : '#d63031'; });
+    Plotly.newPlot('aov-chart', [{
+        x: cd.aov_uplift,
+        y: cd.labels,
+        type: 'bar',
+        orientation: 'h',
+        marker: { color: barColors },
+        text: cd.aov_uplift.map(function(v) { return 'R$' + v.toFixed(0); }),
+        textposition: 'outside',
+        hovertemplate: '%{y}<br>AOV Uplift: R$%{x:.0f}<br>Feasibility: %{customdata}%<extra></extra>',
+        customdata: cd.feasibility,
+    }], {
+        margin: { t: 10, b: 50, l: 220, r: 80 },
+        height: Math.max(300, cd.labels.length * 35),
+        xaxis: { title: 'AOV Uplift per Bundle (R$)' },
+        yaxis: { autorange: 'reversed' },
+    }, { responsive: true, displayModeBar: false });
+}
+
+// ── Cluster Investment Simulation ──
+async function runClusterSim() {
+    var data = await fetchSim('/api/simulate/cluster', {
+        cluster_id: parseInt(document.getElementById('cluster-select').value),
+        budget: parseInt(document.getElementById('cluster-budget').value),
+    });
+    if (data.error) { alert(data.error); return; }
+
+    document.getElementById('cluster-results').classList.add('active');
+    document.getElementById('cluster-kpis').innerHTML =
+        kpiCard('Cost/Customer', brl(data.cost_per_customer), data.cluster_size.toLocaleString() + ' in cluster') +
+        kpiCard('Customers Upgraded', data.customers_upgraded.toLocaleString(), data.conversion_rate + '% conversion') +
+        kpiCard('CLV Increase', brl(data.projected_clv_increase), data.cluster_name + ' &rarr; ' + data.target_cluster_name) +
+        kpiCard('ROI', data.roi_pct + '%', data.roi_pct > 0 ? 'Profitable investment' : 'Negative ROI');
+
+    var cd = data.chart_data;
+    Plotly.newPlot('cluster-chart', [
+        { x: cd.budgets, y: cd.roi, type: 'scatter', mode: 'lines+markers', name: 'ROI %', line: { color: '#6c5ce7', width: 3 }, marker: { size: 8 } },
+        { x: cd.budgets, y: cd.customers_upgraded, type: 'bar', name: 'Customers Upgraded', marker: { color: '#0984e3', opacity: 0.4 }, yaxis: 'y2' },
+    ], {
+        margin: { t: 10, b: 50, l: 60, r: 60 },
+        height: 280,
+        xaxis: { title: 'Budget (R$)' },
+        yaxis: { title: 'ROI %', side: 'left' },
+        yaxis2: { title: 'Customers Upgraded', side: 'right', overlaying: 'y' },
+        showlegend: true,
+        legend: { x: 0, y: 1.1, orientation: 'h' },
+    }, { responsive: true, displayModeBar: false });
+
+    document.getElementById('cluster-details').innerHTML =
+        '<table><tr><th>Metric</th><th>Value</th></tr>' +
+        '<tr><td>Cluster</td><td>' + data.cluster_name + ' (' + data.cluster_size.toLocaleString() + ' customers)</td></tr>' +
+        '<tr><td>Current avg monetary</td><td>' + brl(data.avg_monetary) + '</td></tr>' +
+        '<tr><td>Target cluster</td><td>' + data.target_cluster_name + '</td></tr>' +
+        '<tr><td>Target avg monetary</td><td>' + brl(data.target_avg_monetary) + '</td></tr>' +
+        '<tr><td>CLV increase/customer</td><td>' + brl(data.clv_increase_per_customer) + '</td></tr>' +
+        '<tr><td>Budget</td><td>' + brl(data.budget) + '</td></tr>' +
+        '<tr><td>Conversion rate</td><td>' + data.conversion_rate + '%</td></tr>' +
+        '<tr><td>Projected total CLV increase</td><td style="color:#00b894;font-weight:700;">' + brl(data.projected_clv_increase) + '</td></tr>' +
+        '</table>';
+}
+</script>
+{% endblock %}

@@ -30,7 +30,7 @@
 <div id="mode-weekly" class="strategy-mode active">
 
     <!-- Welcome state (no report) -->
-    <div id="weekly-welcome" class="welcome-panel" {% if latest_weekly %}style="display:none"{% endif %}>
+    <div id="weekly-welcome" class="welcome-panel">
         <div class="welcome-icon">
             <span class="material-symbols-outlined">target</span>
         </div>
@@ -125,7 +125,7 @@
     </div>
 
     <!-- Report state -->
-    <div id="weekly-report" {% if not latest_weekly %}style="display:none"{% endif %}>
+    <div id="weekly-report" style="display:none">
         <div class="report-toolbar">
             <div class="report-timestamp" id="weekly-report-timestamp">
                 {% if latest_weekly %}
@@ -183,7 +183,7 @@
     </div>
 
     <!-- Customer welcome -->
-    <div id="customer-welcome" class="welcome-panel" {% if latest_customer %}style="display:none"{% endif %}>
+    <div id="customer-welcome" class="welcome-panel">
         <div class="welcome-icon">
             <span class="material-symbols-outlined">person_search</span>
         </div>
@@ -271,7 +271,7 @@
     </div>
 
     <!-- Customer report -->
-    <div id="customer-report" class="report-panel" {% if not latest_customer %}style="display:none"{% endif %}>
+    <div id="customer-report" class="report-panel" style="display:none">
         {% if latest_customer %}
         <div class="report-header">
             <div class="report-timestamp">
@@ -311,8 +311,9 @@
 <!-- JAVASCRIPT                                                      -->
 <!-- ═══════════════════════════════════════════════════════════════ -->
 <script>
-var customersData = JSON.parse('{{ customers_json|safe }}');
-var cachedStructuredReport = JSON.parse('{{ weekly_structured_json|safe }}');
+var customersData = {{ customers_json|safe }};
+var cachedStructuredReport = {{ weekly_structured_json|safe }};
+var cachedRawReport = {{ weekly_raw_json|safe }};
 var currentPollInterval = null;
 
 // ── Color map for CSS variable classes ──────────────────────────
@@ -791,16 +792,22 @@ function showError(mode, errorMsg) {
 
 // ── Load cached report (from server-rendered data) ───────────────
 function loadCachedReport(mode) {
+    document.getElementById(mode + '-welcome').style.display = 'none';
+    document.getElementById(mode + '-report').style.display = 'block';
+
     if (mode === 'weekly') {
-        document.getElementById('weekly-welcome').style.display = 'none';
-        document.getElementById('weekly-report').style.display = 'block';
         var content = document.getElementById('weekly-report-content');
         if (cachedStructuredReport && cachedStructuredReport.executive_summary) {
             content.innerHTML = renderStructuredReport(cachedStructuredReport);
+        } else if (cachedRawReport) {
+            content.innerHTML = '<div class="report-content">' + formatReport(cachedRawReport) + '</div>';
         }
     } else {
-        document.getElementById('customer-welcome').style.display = 'none';
-        document.getElementById('customer-report').style.display = 'block';
+        // Format the raw customer report text
+        var content = document.getElementById('customer-report-content');
+        if (content && content.textContent.trim() && !content.querySelector('h2')) {
+            content.innerHTML = formatReport(content.textContent);
+        }
     }
 }
 
@@ -817,26 +824,6 @@ function toggleAgentDetails(mode) {
     }
 }
 
-// ── Render cached report on page load ───────────────────────────
-(function() {
-    var weeklyContent = document.getElementById('weekly-report-content');
-    if (weeklyContent) {
-        if (cachedStructuredReport && cachedStructuredReport.executive_summary) {
-            weeklyContent.innerHTML = renderStructuredReport(cachedStructuredReport);
-        } else if (weeklyContent.textContent.trim()) {
-            // Try parsing the raw text as JSON
-            var parsed = tryParseStructuredReport(weeklyContent.textContent);
-            if (parsed && parsed.executive_summary) {
-                weeklyContent.innerHTML = renderStructuredReport(parsed);
-            } else {
-                weeklyContent.innerHTML = '<div class="report-content">' + formatReport(weeklyContent.textContent) + '</div>';
-            }
-        }
-    }
-    var customerContent = document.getElementById('customer-report-content');
-    if (customerContent && customerContent.textContent.trim() && !customerContent.querySelector('h2')) {
-        customerContent.innerHTML = formatReport(customerContent.textContent);
-    }
-})();
+// No auto-render on page load — user chooses "Load Last Report" or "Generate New"
 </script>
 {% endblock %}

@@ -14,16 +14,21 @@ def strategy_index():
     latest_customer = strategy_service.get_latest_report(mode='customer')
     repeat_customers = strategy_service.get_repeat_customers(limit=200)
 
-    # Pre-serialize structured report for JS (if available)
+    # Pre-serialize report data for JS
     weekly_structured_json = 'null'
-    if latest_weekly and latest_weekly.get('structured_report'):
-        weekly_structured_json = json.dumps(latest_weekly['structured_report'], default=str)
+    weekly_raw_json = 'null'
+    if latest_weekly:
+        if latest_weekly.get('structured_report'):
+            weekly_structured_json = json.dumps(latest_weekly['structured_report'], default=str)
+        if latest_weekly.get('final_report'):
+            weekly_raw_json = json.dumps(latest_weekly['final_report'], default=str)
 
     return render_template('strategy.html',
         latest_weekly=latest_weekly,
         latest_customer=latest_customer,
         customers_json=json.dumps(repeat_customers, default=str),
         weekly_structured_json=weekly_structured_json,
+        weekly_raw_json=weekly_raw_json,
     )
 
 

@@ -140,8 +140,8 @@
     var data = {{ trend_chart|safe }};
     if (data.labels.length > 0) {
         Plotly.newPlot('chart-trend', [
-            {x: data.labels, y: data.revenue, type: 'bar', name: 'Revenue (R$)', marker: {color: '#0984e3'}},
-            {x: data.labels, y: data.aov, type: 'scatter', mode: 'lines+markers', name: 'AOV (R$)', yaxis: 'y2', line: {color: '#d63031', width: 2}}
+            {x: data.labels, y: data.revenue, type: 'bar', name: 'Revenue (R$)', marker: {color: '#135bec'}},
+            {x: data.labels, y: data.aov, type: 'scatter', mode: 'lines+markers', name: 'AOV (R$)', yaxis: 'y2', line: {color: '#ef4444', width: 2}}
         ], {
             margin: {t: 10, b: 40, l: 60, r: 60},
             yaxis: {title: 'Revenue (R$)'},
@@ -158,7 +158,7 @@
     Plotly.newPlot('chart-clusters', [{
         labels: data.labels, values: data.values, type: 'pie',
         hole: 0.4, textinfo: 'label+percent',
-        marker: {colors: ['#0984e3', '#00b894', '#fdcb6e', '#d63031', '#6c5ce7', '#e17055', '#00cec9']}
+        marker: {colors: ['#135bec', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#f97316', '#06b6d4']}
     }], {margin: {t: 10, b: 10, l: 10, r: 10}, height: 320, showlegend: false}, {responsive: true});
 })();
 
@@ -167,7 +167,7 @@
     var data = {{ bundle_chart|safe }};
     if (data.labels.length > 0) {
         var colors = data.lifts.map(function(l) {
-            return l >= 2.0 ? '#00b894' : l >= 1.0 ? '#0984e3' : '#b2bec3';
+            return l >= 2.0 ? '#10b981' : l >= 1.0 ? '#135bec' : '#64748b';
         });
         Plotly.newPlot('chart-bundles', [{
             y: data.labels, x: data.values, type: 'bar', orientation: 'h',
@@ -189,7 +189,7 @@
         x: data.labels, y: data.values, type: 'bar',
         marker: {color: data.labels.map(function(l) {
             var pct = parseInt(l);
-            return pct >= 70 ? '#00b894' : pct >= 40 ? '#fdcb6e' : '#d63031';
+            return pct >= 70 ? '#10b981' : pct >= 40 ? '#f59e0b' : '#ef4444';
         })}
     }], {
         margin: {t: 10, b: 40, l: 60, r: 20},
@@ -205,7 +205,7 @@
     if (data.labels.length > 0) {
         Plotly.newPlot('chart-states', [{
             x: data.labels, y: data.values, type: 'bar',
-            marker: {color: '#6c5ce7'}
+            marker: {color: '#8b5cf6'}
         }], {
             margin: {t: 10, b: 40, l: 60, r: 20},
             xaxis: {title: 'State'},

@@ -1,30 +1,71 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}AI Recommender{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
 </head>
 <body>
-    <nav class="sidebar">
+    <aside class="sidebar">
         <div class="sidebar-header">
-            <h2>AI Recommender</h2>
+            <div class="sidebar-brand">
+                <div class="brand-icon">
+                    <span class="material-symbols-outlined">insights</span>
+                </div>
+                <div>
+                    <h2>Strategy Engine</h2>
+                    <p class="brand-sub">Marketplace Owner Portal</p>
+                </div>
+            </div>
         </div>
-        <ul class="nav-links">
-            <li><a href="/" class="{% if request.path == '/' %}active{% endif %}">Dashboard</a></li>
-            <li><a href="/products" class="{% if '/products' in request.path %}active{% endif %}">Categories</a></li>
-            <li><a href="/customers" class="{% if '/customers' in request.path %}active{% endif %}">Customers</a></li>
-            <li><a href="/marketplace" class="{% if '/marketplace' in request.path %}active{% endif %}">Marketplace</a></li>
-            <li style="padding: 0.5rem 1.5rem; font-size: 0.7rem; color: #636e72; text-transform: uppercase; letter-spacing: 1px;">Strategy</li>
-            <li><a href="/bundles" class="{% if '/bundles' in request.path %}active{% endif %}">Smart Bundles</a></li>
-            <li><a href="/actions" class="{% if '/actions' in request.path %}active{% endif %}">Action Plans</a></li>
-            <li><a href="/simulator" class="{% if '/simulator' in request.path %}active{% endif %}">Simulator</a></li>
-            <li style="padding: 0.5rem 1.5rem; font-size: 0.7rem; color: #636e72; text-transform: uppercase; letter-spacing: 1px;">AI</li>
-            <li><a href="/chat" class="{% if '/chat' in request.path %}active{% endif %}">Chat Advisor</a></li>
-        </ul>
-    </nav>
+        <nav class="nav-links">
+            <div class="nav-section-label">Analytics</div>
+            <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+                <span class="material-symbols-outlined">dashboard</span>
+                Dashboard
+            </a>
+            <a href="/products" class="nav-link {% if '/products' in request.path %}active{% endif %}">
+                <span class="material-symbols-outlined">category</span>
+                Categories
+            </a>
+            <a href="/customers" class="nav-link {% if '/customers' in request.path %}active{% endif %}">
+                <span class="material-symbols-outlined">people</span>
+                Customers
+            </a>
+            <a href="/marketplace" class="nav-link {% if '/marketplace' in request.path %}active{% endif %}">
+                <span class="material-symbols-outlined">storefront</span>
+                Marketplace
+            </a>
+            <div class="nav-section-label">Strategy</div>
+            <a href="/bundles" class="nav-link {% if '/bundles' in request.path %}active{% endif %}">
+                <span class="material-symbols-outlined">shopping_cart_checkout</span>
+                Smart Bundles
+            </a>
+            <a href="/actions" class="nav-link {% if '/actions' in request.path %}active{% endif %}">
+                <span class="material-symbols-outlined">priority_high</span>
+                Action Plans
+                <span class="nav-badge nav-badge-danger">7d</span>
+            </a>
+            <a href="/simulator" class="nav-link {% if '/simulator' in request.path %}active{% endif %}">
+                <span class="material-symbols-outlined">tune</span>
+                Simulator
+            </a>
+            <div class="nav-section-label">AI</div>
+            <a href="/strategy" class="nav-link {% if '/strategy' in request.path %}active{% endif %}">
+                <span class="material-symbols-outlined">auto_awesome</span>
+                Strategy Crew
+            </a>
+            <a href="/chat" class="nav-link {% if '/chat' in request.path %}active{% endif %}">
+                <span class="material-symbols-outlined">chat_bubble</span>
+                Chat Advisor
+            </a>
+        </nav>
+    </aside>
     <main class="content">
         {% block content %}{% endblock %}
     </main>

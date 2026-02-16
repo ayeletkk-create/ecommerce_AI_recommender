@@ -23,7 +23,7 @@
         <div class="value">{{ summary['priority_counts'].get('High', 0) }}</div>
         <div class="sub">Requires immediate attention</div>
     </div>
-    <div class="kpi-card" style="border-left: 4px solid #00b894;">
+    <div class="kpi-card" style="border-left: 4px solid #10b981;">
         <div class="label">Quick Wins<span class="tip">?<span class="tip-text">High or Medium priority actions with Low effort — these deliver the best ROI for your time. Start here.</span></span></div>
         <div class="value">{{ summary['quick_wins'] }}</div>
         <div class="sub">High impact + Low effort</div>
@@ -190,7 +190,7 @@ Plotly.newPlot('chart-impact', [{
     y: impactData.labels,
     type: 'bar',
     orientation: 'h',
-    marker: { color: ['#d63031', '#0984e3', '#6c5ce7', '#00b894', '#fdcb6e'] },
+    marker: { color: ['#ef4444', '#135bec', '#8b5cf6', '#10b981', '#f59e0b'] },
     text: impactData.values.map(function(v) { return 'R$' + v.toLocaleString('en', {minimumFractionDigits: 0}); }),
     textposition: 'outside',
 }], {

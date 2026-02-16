@@ -1,0 +1,1009 @@
+/* ═══════════════════════════════════════════════════════════════ */
+/* AI Strategy Crew — Dark Theme Styles                          */
+/* ═══════════════════════════════════════════════════════════════ */
+
+/* ── Tab Navigation ──────────────────────────────────────────── */
+.strategy-tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.strategy-tab {
+    padding: 0.75rem 1.5rem;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+    margin-bottom: -1px;
+}
+
+.strategy-tab:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.strategy-tab.active {
+    color: var(--text-primary);
+    border-bottom-color: var(--primary);
+    font-weight: 600;
+}
+
+.strategy-mode {
+    display: none;
+}
+
+.strategy-mode.active {
+    display: block;
+}
+
+/* ── Welcome Panel ───────────────────────────────────────────── */
+.welcome-panel {
+    text-align: center;
+    padding: 3rem 2rem;
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-light);
+    margin-bottom: 1.5rem;
+}
+
+.welcome-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.25rem;
+    font-size: 2rem;
+    background: var(--primary-20);
+}
+
+.welcome-icon .material-symbols-outlined {
+    font-size: 2rem;
+    color: var(--primary);
+}
+
+.welcome-panel h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.welcome-panel p {
+    color: var(--text-secondary);
+    max-width: 600px;
+    margin: 0 auto 2rem;
+    line-height: 1.7;
+    font-size: 0.9rem;
+}
+
+/* ── Agent Preview Cards (welcome state) ─────────────────────── */
+.crew-agents-preview {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    max-width: 750px;
+    margin: 0 auto 2rem;
+}
+
+.agent-preview-card {
+    background: var(--bg-card-alt);
+    border-radius: var(--radius-sm);
+    padding: 1.25rem 0.75rem;
+    border: 1px solid var(--border-light);
+    transition: border-color 0.2s;
+}
+
+.agent-preview-card:hover {
+    border-color: var(--border-hover);
+}
+
+.agent-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 0.75rem;
+    font-size: 1.3rem;
+    background: var(--primary-10);
+}
+
+.agent-label {
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--text-primary);
+    margin-bottom: 0.25rem;
+}
+
+.agent-desc {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+/* ── Generate Button ─────────────────────────────────────────── */
+.generate-btn {
+    padding: 0.85rem 2rem;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+    box-shadow: 0 2px 8px rgba(19, 91, 236, 0.3);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.generate-btn:hover {
+    background: var(--primary-hover);
+}
+
+.generate-btn:disabled {
+    background: var(--border);
+    cursor: not-allowed;
+    box-shadow: none;
+    color: var(--text-muted);
+}
+
+.generate-btn.small {
+    padding: 0.5rem 1.2rem;
+    font-size: 0.8rem;
+}
+
+.generate-btn.outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    box-shadow: none;
+}
+
+.generate-btn.outline:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--primary);
+    color: var(--text-primary);
+}
+
+.welcome-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.saved-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--success);
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    margin-left: 8px;
+    vertical-align: middle;
+}
+
+.time-hint {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.error-msg {
+    background: var(--danger-10);
+    color: var(--danger);
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm);
+    margin-bottom: 1rem;
+    font-weight: 500;
+    font-size: 0.85rem;
+    border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* ── Customer Selector ───────────────────────────────────────── */
+.customer-selector {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.25rem;
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-light);
+}
+
+.customer-selector label {
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    font-size: 0.85rem;
+}
+
+.customer-selector select {
+    flex: 1;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    font-family: 'Courier New', monospace;
+    background: var(--bg-input);
+    color: var(--text-primary);
+}
+
+.customer-selector select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-10);
+}
+
+/* ── Progress Panel ──────────────────────────────────────────── */
+.progress-panel {
+    padding: 2rem;
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-light);
+}
+
+.progress-panel h2 {
+    text-align: center;
+    margin: 0 0 1.5rem;
+    color: var(--text-primary);
+    font-size: 1.3rem;
+    font-weight: 800;
+}
+
+.agent-progress-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.agent-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem;
+    background: rgba(255, 255, 255, 0.02);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-light);
+    transition: all 0.3s;
+}
+
+.agent-card.running {
+    border-color: var(--primary);
+    background: var(--primary-10);
+}
+
+.agent-card.done {
+    border-color: var(--success);
+    background: var(--success-10);
+}
+
+.agent-status-icon {
+    font-size: 1.3rem;
+    flex-shrink: 0;
+    width: 1.5rem;
+    text-align: center;
+}
+
+.agent-status-icon.queued { color: var(--text-muted); }
+.agent-status-icon.running { color: var(--primary); animation: pulse 1.5s infinite; }
+.agent-status-icon.done { color: var(--success); }
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+.agent-info { flex: 1; min-width: 0; }
+
+.agent-name {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    margin-bottom: 0.2rem;
+}
+
+.agent-status-text {
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.3rem;
+}
+
+.agent-preview-text {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+/* ── Progress Bar ────────────────────────────────────────────── */
+.progress-bar-container {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), var(--success));
+    border-radius: 3px;
+    transition: width 0.5s ease;
+}
+
+.progress-pct {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 0.5rem;
+    font-weight: 700;
+}
+
+/* ── Report Toolbar ──────────────────────────────────────────── */
+.report-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.report-timestamp {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+/* ── Report Panel (for agent details + customer) ─────────────── */
+.report-panel {
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-light);
+    overflow: hidden;
+}
+
+.report-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid var(--border);
+}
+
+/* ── Report Content (markdown fallback) ──────────────────────── */
+.report-content {
+    padding: 2rem;
+    line-height: 1.8;
+    color: var(--text-secondary);
+}
+
+.report-content h2.report-h1 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    border-bottom: 2px solid var(--primary);
+    padding-bottom: 0.5rem;
+    margin: 2rem 0 1rem;
+    letter-spacing: -0.02em;
+}
+
+.report-content h2.report-h1:first-child { margin-top: 0; }
+
+.report-content h2.report-h2 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 1.75rem 0 0.75rem;
+}
+
+.report-content h3 {
+    font-size: 0.95rem;
+    color: var(--primary);
+    font-weight: 700;
+    margin: 1.5rem 0 0.5rem;
+}
+
+.report-content h4 {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+    margin: 1rem 0 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.report-content ul { padding-left: 1.2rem; margin: 0.5rem 0; }
+.report-content li { margin-bottom: 0.4rem; font-size: 0.9rem; }
+.report-content li.numbered { list-style: decimal; margin-left: 1rem; }
+.report-content hr { border: none; border-top: 1px solid var(--border); margin: 1.75rem 0; }
+.report-content .money { color: var(--success); font-weight: 700; }
+.report-content strong { color: var(--text-primary); font-weight: 700; }
+.report-content p { margin-bottom: 0.5rem; }
+
+/* ── Customer Action Card ────────────────────────────────────── */
+.customer-action-card { border-left: 4px solid var(--primary); }
+
+/* ── Agent Details (collapsible) ─────────────────────────────── */
+.agent-details-toggle {
+    padding: 0.75rem 1.5rem;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.agent-details-toggle:hover {
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+}
+
+.agent-details { padding: 0 1.5rem 1.5rem; }
+
+.agent-detail-card {
+    padding: 1rem 1.25rem;
+    margin-bottom: 0.75rem;
+    background: rgba(255, 255, 255, 0.02);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-light);
+    border-left: 3px solid var(--primary);
+}
+
+.agent-detail-name {
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--primary);
+    margin-bottom: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.agent-detail-preview {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    line-height: 1.7;
+}
+
+.agent-detail-preview strong { color: var(--text-primary); }
+.agent-detail-preview .money { color: var(--success); font-weight: 700; }
+
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* STRUCTURED REPORT — Visual Card Components (sr-* namespace)   */
+/* Matches executive report / action items / growth UX mockups   */
+/* ═══════════════════════════════════════════════════════════════ */
+
+/* ── Hero Cards (Executive Summary) ──────────────────────────── */
+.sr-hero-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.sr-hero-card {
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-light);
+    border-left: 4px solid;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.sr-hero-alert  { border-left-color: var(--danger); }
+.sr-hero-opportunity { border-left-color: var(--success); }
+
+.sr-hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.sr-hero-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sr-hero-icon .material-symbols-outlined { font-size: 28px; }
+.sr-hero-icon-danger  { background: var(--danger-10); color: var(--danger); }
+.sr-hero-icon-success { background: var(--success-10); color: var(--success); }
+
+.sr-hero-title {
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 0;
+    letter-spacing: -0.02em;
+}
+
+.sr-hero-amount {
+    font-size: 2rem;
+    font-weight: 900;
+    color: var(--text-primary);
+    margin: 0;
+    letter-spacing: -0.03em;
+}
+
+.sr-hero-desc {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.7;
+    margin: 0;
+}
+
+.sr-growth-note {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--success);
+    font-weight: 700;
+    font-size: 0.8rem;
+    margin-top: 0.75rem;
+}
+
+/* ── Badges ──────────────────────────────────────────────────── */
+.sr-badge {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.5rem;
+}
+
+.sr-badge-danger  { background: var(--danger-10); color: var(--danger); }
+.sr-badge-success { background: var(--success-10); color: var(--success); }
+.sr-badge-warning { background: var(--warning-10); color: var(--warning); }
+.sr-badge-primary { background: var(--primary-10); color: var(--primary); }
+
+/* ── KPI Summary Row ─────────────────────────────────────────── */
+.sr-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.sr-kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+}
+
+.sr-kpi-label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin-bottom: 0.35rem;
+}
+
+.sr-kpi-value {
+    font-size: 1.6rem;
+    font-weight: 900;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.sr-kpi-detail {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 0.35rem;
+}
+
+/* ── Section Headers ─────────────────────────────────────────── */
+.sr-section-header {
+    margin-bottom: 1rem;
+    margin-top: 2rem;
+}
+
+.sr-section-header:first-child { margin-top: 0; }
+
+.sr-section-header h3 {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    margin: 0;
+}
+
+/* ── Strategic Findings Grid ─────────────────────────────────── */
+.sr-findings-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.sr-finding-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    transition: border-color 0.2s;
+}
+
+.sr-finding-card:hover {
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+.sr-finding-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.75rem;
+}
+
+.sr-finding-icon .material-symbols-outlined { font-size: 20px; }
+
+.sr-finding-label {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.25rem;
+}
+
+.sr-finding-metric {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.02em;
+}
+
+.sr-finding-desc {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* ── Action Items Grid ───────────────────────────────────────── */
+.sr-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.sr-action-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-left: 4px solid var(--primary);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s;
+}
+
+.sr-action-card:hover { transform: translateY(-2px); }
+
+.sr-action-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.sr-action-badges { margin-bottom: 0.35rem; }
+
+.sr-action-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 0;
+}
+
+.sr-action-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sr-action-icon .material-symbols-outlined { font-size: 20px; }
+
+/* ── Metrics Grid (Impact / Cost / ROI) ──────────────────────── */
+.sr-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    padding: 0.85rem;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    margin-bottom: 1rem;
+}
+
+.sr-metric-label {
+    font-size: 0.6rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.2rem;
+}
+
+.sr-metric-value {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+/* ── Steps Checklist ─────────────────────────────────────────── */
+.sr-steps { margin-bottom: 1rem; flex: 1; }
+
+.sr-steps-label {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 0.5rem;
+}
+
+.sr-checklist {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.sr-checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    margin-bottom: 0.5rem;
+    line-height: 1.5;
+}
+
+.sr-checklist li .material-symbols-outlined {
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+/* ── Action Progress Bar ─────────────────────────────────────── */
+.sr-action-progress { margin-top: auto; }
+
+.sr-progress-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.6rem;
+    font-weight: 800;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.4rem;
+}
+
+.sr-progress-track {
+    height: 6px;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.sr-progress-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+}
+
+/* ── Growth Plays Timeline ───────────────────────────────────── */
+.sr-growth-timeline {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+    margin-bottom: 1.5rem;
+    position: relative;
+}
+
+/* Connector line */
+.sr-growth-timeline::before {
+    content: '';
+    position: absolute;
+    top: 20px;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.08);
+    z-index: 0;
+}
+
+.sr-phase { position: relative; z-index: 1; }
+
+.sr-phase-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.sr-phase-number {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 1rem;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    flex-shrink: 0;
+}
+
+.sr-phase-number.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(19, 91, 236, 0.4);
+}
+
+.sr-phase-title {
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: var(--text-primary);
+    margin: 0;
+}
+
+.sr-phase-time {
+    font-size: 0.7rem;
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.sr-play-card {
+    background: rgba(16, 22, 34, 0.5);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    transition: border-color 0.2s;
+    cursor: default;
+}
+
+.sr-play-card:hover {
+    border-color: rgba(19, 91, 236, 0.3);
+}
+
+.sr-play-top {
+    margin-bottom: 0.35rem;
+}
+
+.sr-play-category {
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.sr-play-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 0.35rem;
+}
+
+.sr-play-desc {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* ── Risk Alerts ─────────────────────────────────────────────── */
+.sr-risk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.sr-risk-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-left: 4px solid var(--danger);
+    border-radius: var(--radius-sm);
+    padding: 1rem 1.25rem;
+}
+
+.sr-risk-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.sr-risk-header strong {
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    flex: 1;
+}
+
+.sr-risk-card p {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+    margin: 0;
+}
+
+/* ── Responsive ──────────────────────────────────────────────── */
+@media (max-width: 1200px) {
+    .sr-findings-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 900px) {
+    .crew-agents-preview,
+    .agent-progress-grid { grid-template-columns: repeat(2, 1fr); }
+
+    .sr-hero-grid { grid-template-columns: 1fr; }
+    .sr-kpi-row { grid-template-columns: 1fr; }
+    .sr-findings-grid { grid-template-columns: repeat(2, 1fr); }
+    .sr-actions-grid { grid-template-columns: 1fr; }
+    .sr-growth-timeline {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    .sr-growth-timeline::before { display: none; }
+
+    .customer-selector {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+@media (max-width: 600px) {
+    .crew-agents-preview,
+    .agent-progress-grid { grid-template-columns: 1fr; }
+
+    .sr-findings-grid { grid-template-columns: 1fr; }
+    .sr-metrics-grid { grid-template-columns: 1fr; }
+}

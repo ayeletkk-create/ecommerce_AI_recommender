@@ -39,11 +39,11 @@
         <div class="value">
             {% if profile.get('p_alive') is not none %}
                 {% if profile['p_alive'] > 0.7 %}
-                <span style="color: #00b894;">{{ (profile['p_alive'] * 100)|round(1) }}%</span>
+                <span style="color: #10b981;">{{ (profile['p_alive'] * 100)|round(1) }}%</span>
                 {% elif profile['p_alive'] > 0.4 %}
-                <span style="color: #fdcb6e;">{{ (profile['p_alive'] * 100)|round(1) }}%</span>
+                <span style="color: #f59e0b;">{{ (profile['p_alive'] * 100)|round(1) }}%</span>
                 {% else %}
-                <span style="color: #d63031;">{{ (profile['p_alive'] * 100)|round(1) }}%</span>
+                <span style="color: #ef4444;">{{ (profile['p_alive'] * 100)|round(1) }}%</span>
                 {% endif %}
             {% else %}
             N/A
@@ -180,7 +180,7 @@
         Plotly.newPlot('chart-categories', [{
             labels: data.labels, values: data.values, type: 'pie',
             hole: 0.35, textinfo: 'label+percent',
-            marker: {colors: ['#0984e3', '#00b894', '#fdcb6e', '#d63031', '#6c5ce7', '#e17055', '#00cec9', '#636e72']}
+            marker: {colors: ['#135bec', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#f97316', '#06b6d4', '#636e72']}
         }], {margin: {t: 10, b: 10, l: 10, r: 10}, height: 300, showlegend: false}, {responsive: true});
     }
 })();
@@ -195,7 +195,7 @@
         number: {suffix: '%'},
         gauge: {
             axis: {range: [0, 100]},
-            bar: {color: pAlive > 0.7 ? '#00b894' : pAlive > 0.4 ? '#fdcb6e' : '#d63031'},
+            bar: {color: pAlive > 0.7 ? '#10b981' : pAlive > 0.4 ? '#f59e0b' : '#ef4444'},
             steps: [
                 {range: [0, 40], color: '#ffeaea'},
                 {range: [40, 70], color: '#fff8e1'},

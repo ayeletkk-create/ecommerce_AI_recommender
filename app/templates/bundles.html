@@ -13,17 +13,17 @@
         <div class="value">{{ tier_summary['total']['count'] }}</div>
         <div class="sub">Based on co-purchase analysis</div>
     </div>
-    <div class="kpi-card" style="border-top: 3px solid #00b894;">
+    <div class="kpi-card" style="border-top: 3px solid #10b981;">
         <div class="label">Starter Bundles<span class="tip">?<span class="tip-text">Lower-priced bundles (bottom third by price) with a 5% discount. Great for new customers or impulse purchases.</span></span></div>
         <div class="value">{{ tier_summary['starter']['count'] }}</div>
         <div class="sub">Avg {{ tier_summary['starter']['avg_price']|brl }}</div>
     </div>
-    <div class="kpi-card" style="border-top: 3px solid #0984e3;">
+    <div class="kpi-card" style="border-top: 3px solid #135bec;">
         <div class="label">Value Bundles<span class="tip">?<span class="tip-text">Mid-range bundles (middle third by price) with a 10% discount. The sweet spot for most customers — good value without a large commitment.</span></span></div>
         <div class="value">{{ tier_summary['value']['count'] }}</div>
         <div class="sub">Avg {{ tier_summary['value']['avg_price']|brl }}</div>
     </div>
-    <div class="kpi-card" style="border-top: 3px solid #6c5ce7;">
+    <div class="kpi-card" style="border-top: 3px solid #8b5cf6;">
         <div class="label">Premium Bundles<span class="tip">?<span class="tip-text">Higher-priced bundles (top third by price) with 15% discount and up to 3 categories. Target Champions and Loyal customers for maximum AOV impact.</span></span></div>
         <div class="value">{{ tier_summary['premium']['count'] }}</div>
         <div class="sub">Avg {{ tier_summary['premium']['avg_price']|brl }}</div>
@@ -129,7 +129,7 @@
             </div>
             <div class="bundle-stat">
                 <span class="stat-label">Revenue/mo</span>
-                <span class="stat-value" style="color: #00b894; font-weight: 700;">{{ b.projected_monthly_revenue|brl }}</span>
+                <span class="stat-value" style="color: #10b981; font-weight: 700;">{{ b.projected_monthly_revenue|brl }}</span>
             </div>
         </div>
         <div class="bundle-target">{{ b.target_audience }}</div>
@@ -163,7 +163,7 @@ Plotly.newPlot('chart-tier', [{
 // Top 10 revenue chart
 var revData = JSON.parse('{{ revenue_chart|safe }}');
 var revColors = revData.lifts.map(function(l) {
-    return l >= 3 ? '#00b894' : l >= 2 ? '#fdcb6e' : '#0984e3';
+    return l >= 3 ? '#10b981' : l >= 2 ? '#f59e0b' : '#135bec';
 });
 Plotly.newPlot('chart-revenue', [{
     x: revData.values,

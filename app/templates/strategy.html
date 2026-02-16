@@ -1,0 +1,842 @@
+{% extends "base.html" %}
+{% block title %}Strategy Crew — Strategy Engine{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/strategy.css') }}">
+{% endblock %}
+{% block content %}
+
+<h1>AI Strategy Crew</h1>
+<div class="page-intro">
+    A team of <strong>4 AI business analysts</strong> collaborates autonomously to produce a complete strategy report.
+    Each agent specializes in a different domain — customers, revenue, operations — then an executive synthesizer
+    compiles everything into prioritized actions with <strong>R$ impact estimates</strong>.
+</div>
+
+<!-- Tab Navigation -->
+<div class="strategy-tabs">
+    <button class="strategy-tab active" onclick="switchMode('weekly')">
+        <span class="material-symbols-outlined" style="font-size:18px;vertical-align:middle;margin-right:4px">analytics</span>
+        Weekly Strategy
+    </button>
+    <button class="strategy-tab" onclick="switchMode('customer')">
+        <span class="material-symbols-outlined" style="font-size:18px;vertical-align:middle;margin-right:4px">person_search</span>
+        Customer Deep-Dive
+    </button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- WEEKLY STRATEGY MODE                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div id="mode-weekly" class="strategy-mode active">
+
+    <!-- Welcome state (no report) -->
+    <div id="weekly-welcome" class="welcome-panel" {% if latest_weekly %}style="display:none"{% endif %}>
+        <div class="welcome-icon">
+            <span class="material-symbols-outlined">target</span>
+        </div>
+        <h2>Weekly Strategy Report</h2>
+        <p>Your AI team of 4 business analysts will analyze all your data and generate a prioritized action plan.</p>
+        <div class="crew-agents-preview">
+            <div class="agent-preview-card">
+                <div class="agent-icon" style="background:var(--primary-10)">
+                    <span class="material-symbols-outlined" style="color:var(--primary);font-size:1.2rem">person</span>
+                </div>
+                <div class="agent-label">Customer Analyst</div>
+                <div class="agent-desc">Segments, churn, win-back</div>
+            </div>
+            <div class="agent-preview-card">
+                <div class="agent-icon" style="background:var(--success-10)">
+                    <span class="material-symbols-outlined" style="color:var(--success);font-size:1.2rem">payments</span>
+                </div>
+                <div class="agent-label">Revenue Strategist</div>
+                <div class="agent-desc">Bundles, cross-sell, AOV</div>
+            </div>
+            <div class="agent-preview-card">
+                <div class="agent-icon" style="background:var(--warning-10)">
+                    <span class="material-symbols-outlined" style="color:var(--warning);font-size:1.2rem">local_shipping</span>
+                </div>
+                <div class="agent-label">Operations Analyst</div>
+                <div class="agent-desc">Delivery, sellers, categories</div>
+            </div>
+            <div class="agent-preview-card">
+                <div class="agent-icon" style="background:var(--danger-10)">
+                    <span class="material-symbols-outlined" style="color:var(--danger);font-size:1.2rem">auto_awesome</span>
+                </div>
+                <div class="agent-label">Executive Synthesizer</div>
+                <div class="agent-desc">Prioritized action plan</div>
+            </div>
+        </div>
+        <div class="welcome-actions">
+            <button class="generate-btn" onclick="generateWeekly()">
+                <span class="material-symbols-outlined" style="font-size:18px">add_circle</span>
+                Generate New Report
+            </button>
+            {% if latest_weekly %}
+            <button class="generate-btn outline" onclick="loadCachedReport('weekly')">
+                <span class="material-symbols-outlined" style="font-size:18px">history</span>
+                Load Last Report
+            </button>
+            {% endif %}
+        </div>
+        <div class="time-hint">New report takes about 60-90 seconds</div>
+    </div>
+
+    <!-- Progress state -->
+    <div id="weekly-progress" class="progress-panel" style="display:none">
+        <h2>Generating Strategy Report...</h2>
+        <div class="agent-progress-grid">
+            <div class="agent-card" id="weekly-agent-0">
+                <div class="agent-status-icon queued"><span class="material-symbols-outlined">radio_button_unchecked</span></div>
+                <div class="agent-info">
+                    <div class="agent-name">Customer Analyst</div>
+                    <div class="agent-status-text">Queued</div>
+                    <div class="agent-preview-text"></div>
+                </div>
+            </div>
+            <div class="agent-card" id="weekly-agent-1">
+                <div class="agent-status-icon queued"><span class="material-symbols-outlined">radio_button_unchecked</span></div>
+                <div class="agent-info">
+                    <div class="agent-name">Revenue Strategist</div>
+                    <div class="agent-status-text">Queued</div>
+                    <div class="agent-preview-text"></div>
+                </div>
+            </div>
+            <div class="agent-card" id="weekly-agent-2">
+                <div class="agent-status-icon queued"><span class="material-symbols-outlined">radio_button_unchecked</span></div>
+                <div class="agent-info">
+                    <div class="agent-name">Operations Analyst</div>
+                    <div class="agent-status-text">Queued</div>
+                    <div class="agent-preview-text"></div>
+                </div>
+            </div>
+            <div class="agent-card" id="weekly-agent-3">
+                <div class="agent-status-icon queued"><span class="material-symbols-outlined">radio_button_unchecked</span></div>
+                <div class="agent-info">
+                    <div class="agent-name">Executive Synthesizer</div>
+                    <div class="agent-status-text">Queued</div>
+                    <div class="agent-preview-text"></div>
+                </div>
+            </div>
+        </div>
+        <div class="progress-bar-container">
+            <div class="progress-bar" id="weekly-progress-bar" style="width: 0%"></div>
+        </div>
+        <div class="progress-pct" id="weekly-progress-pct">0%</div>
+    </div>
+
+    <!-- Report state -->
+    <div id="weekly-report" {% if not latest_weekly %}style="display:none"{% endif %}>
+        <div class="report-toolbar">
+            <div class="report-timestamp" id="weekly-report-timestamp">
+                {% if latest_weekly %}
+                <span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle;margin-right:4px">schedule</span>
+                Generated: {{ latest_weekly.completed_at }}
+                <span class="saved-badge">
+                    <span class="material-symbols-outlined" style="font-size:12px;vertical-align:middle">save</span> Saved
+                </span>
+                {% endif %}
+            </div>
+            <button class="generate-btn small" onclick="generateWeekly()">
+                <span class="material-symbols-outlined" style="font-size:14px">refresh</span>
+                Regenerate Report
+            </button>
+        </div>
+
+        <!-- Visual Report Container -->
+        <div id="weekly-report-content"></div>
+
+        <!-- Agent details (collapsible) -->
+        <div class="report-panel" style="margin-top:1rem">
+            <div class="agent-details-toggle" onclick="toggleAgentDetails('weekly')">
+                <span class="material-symbols-outlined" id="weekly-details-arrow" style="font-size:16px;transition:transform 0.2s">chevron_right</span>
+                Full Agent Analysis
+            </div>
+            <div id="weekly-agent-details" class="agent-details" style="display:none">
+                {% if latest_weekly %}
+                {% for agent_name, preview in latest_weekly.agent_previews.items() %}
+                <div class="agent-detail-card">
+                    <div class="agent-detail-name">{{ agent_name }}</div>
+                    <div class="agent-detail-preview">{{ preview }}</div>
+                </div>
+                {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- CUSTOMER DEEP-DIVE MODE                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div id="mode-customer" class="strategy-mode" style="display:none">
+
+    <!-- Customer selector -->
+    <div class="customer-selector">
+        <label for="customer-select">Select a repeat customer:</label>
+        <select id="customer-select">
+            <option value="">-- Choose a customer --</option>
+        </select>
+        <button class="generate-btn" id="customer-analyze-btn" onclick="generateCustomer()" disabled>
+            <span class="material-symbols-outlined" style="font-size:18px">search</span>
+            Analyze Customer
+        </button>
+    </div>
+
+    <!-- Customer welcome -->
+    <div id="customer-welcome" class="welcome-panel" {% if latest_customer %}style="display:none"{% endif %}>
+        <div class="welcome-icon">
+            <span class="material-symbols-outlined">person_search</span>
+        </div>
+        <h2>Customer Deep-Dive</h2>
+        <p>Select a repeat customer above, and 4 AI agents will analyze their profile and generate a personalized action card.</p>
+        {% if latest_customer %}
+        <button class="generate-btn outline" onclick="loadCachedReport('customer')" style="margin-bottom:1rem">
+            <span class="material-symbols-outlined" style="font-size:18px">history</span>
+            Load Last Report ({{ latest_customer.customer_id[:12] }}...)
+        </button>
+        {% endif %}
+        <div class="crew-agents-preview">
+            <div class="agent-preview-card">
+                <div class="agent-icon" style="background:var(--primary-10)">
+                    <span class="material-symbols-outlined" style="color:var(--primary);font-size:1.2rem">monitoring</span>
+                </div>
+                <div class="agent-label">Health Analyst</div>
+                <div class="agent-desc">P(alive), segment, CLV</div>
+            </div>
+            <div class="agent-preview-card">
+                <div class="agent-icon" style="background:var(--success-10)">
+                    <span class="material-symbols-outlined" style="color:var(--success);font-size:1.2rem">redeem</span>
+                </div>
+                <div class="agent-label">Revenue Strategist</div>
+                <div class="agent-desc">Best bundle offer</div>
+            </div>
+            <div class="agent-preview-card">
+                <div class="agent-icon" style="background:var(--warning-10)">
+                    <span class="material-symbols-outlined" style="color:var(--warning);font-size:1.2rem">shield</span>
+                </div>
+                <div class="agent-label">Retention Specialist</div>
+                <div class="agent-desc">Max investment, timing</div>
+            </div>
+            <div class="agent-preview-card">
+                <div class="agent-icon" style="background:var(--danger-10)">
+                    <span class="material-symbols-outlined" style="color:var(--danger);font-size:1.2rem">assignment</span>
+                </div>
+                <div class="agent-label">Personal Advisor</div>
+                <div class="agent-desc">Customer Action Card</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer progress -->
+    <div id="customer-progress" class="progress-panel" style="display:none">
+        <h2>Analyzing Customer...</h2>
+        <div class="agent-progress-grid">
+            <div class="agent-card" id="customer-agent-0">
+                <div class="agent-status-icon queued"><span class="material-symbols-outlined">radio_button_unchecked</span></div>
+                <div class="agent-info">
+                    <div class="agent-name">Health Analyst</div>
+                    <div class="agent-status-text">Queued</div>
+                    <div class="agent-preview-text"></div>
+                </div>
+            </div>
+            <div class="agent-card" id="customer-agent-1">
+                <div class="agent-status-icon queued"><span class="material-symbols-outlined">radio_button_unchecked</span></div>
+                <div class="agent-info">
+                    <div class="agent-name">Revenue Strategist</div>
+                    <div class="agent-status-text">Queued</div>
+                    <div class="agent-preview-text"></div>
+                </div>
+            </div>
+            <div class="agent-card" id="customer-agent-2">
+                <div class="agent-status-icon queued"><span class="material-symbols-outlined">radio_button_unchecked</span></div>
+                <div class="agent-info">
+                    <div class="agent-name">Retention Specialist</div>
+                    <div class="agent-status-text">Queued</div>
+                    <div class="agent-preview-text"></div>
+                </div>
+            </div>
+            <div class="agent-card" id="customer-agent-3">
+                <div class="agent-status-icon queued"><span class="material-symbols-outlined">radio_button_unchecked</span></div>
+                <div class="agent-info">
+                    <div class="agent-name">Personal Advisor</div>
+                    <div class="agent-status-text">Queued</div>
+                    <div class="agent-preview-text"></div>
+                </div>
+            </div>
+        </div>
+        <div class="progress-bar-container">
+            <div class="progress-bar" id="customer-progress-bar" style="width: 0%"></div>
+        </div>
+        <div class="progress-pct" id="customer-progress-pct">0%</div>
+    </div>
+
+    <!-- Customer report -->
+    <div id="customer-report" class="report-panel" {% if not latest_customer %}style="display:none"{% endif %}>
+        {% if latest_customer %}
+        <div class="report-header">
+            <div class="report-timestamp">
+                <span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle;margin-right:4px">person</span>
+                Customer: {{ latest_customer.customer_id }} |
+                <span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle;margin-right:4px">schedule</span>
+                Generated: {{ latest_customer.completed_at }}
+            </div>
+        </div>
+        <div class="report-content customer-action-card" id="customer-report-content">{{ latest_customer.final_report }}</div>
+        {% else %}
+        <div class="report-header">
+            <div class="report-timestamp" id="customer-report-timestamp"></div>
+        </div>
+        <div class="report-content customer-action-card" id="customer-report-content"></div>
+        {% endif %}
+
+        <!-- Agent details (collapsible) -->
+        <div class="agent-details-toggle" onclick="toggleAgentDetails('customer')">
+            <span class="material-symbols-outlined" id="customer-details-arrow" style="font-size:16px;transition:transform 0.2s">chevron_right</span>
+            Full Agent Analysis
+        </div>
+        <div id="customer-agent-details" class="agent-details" style="display:none">
+            {% if latest_customer %}
+            {% for agent_name, preview in latest_customer.agent_previews.items() %}
+            <div class="agent-detail-card">
+                <div class="agent-detail-name">{{ agent_name }}</div>
+                <div class="agent-detail-preview">{{ preview }}</div>
+            </div>
+            {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- JAVASCRIPT                                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<script>
+var customersData = JSON.parse('{{ customers_json|safe }}');
+var cachedStructuredReport = JSON.parse('{{ weekly_structured_json|safe }}');
+var currentPollInterval = null;
+
+// ── Color map for CSS variable classes ──────────────────────────
+var COLOR_MAP = {
+    danger:  { bg: 'var(--danger-10)',  text: 'var(--danger)',  solid: 'var(--danger)' },
+    success: { bg: 'var(--success-10)', text: 'var(--success)', solid: 'var(--success)' },
+    warning: { bg: 'var(--warning-10)', text: 'var(--warning)', solid: 'var(--warning)' },
+    primary: { bg: 'var(--primary-10)', text: 'var(--primary)', solid: 'var(--primary)' },
+    neutral: { bg: 'rgba(148,163,184,0.1)', text: 'var(--text-muted)', solid: 'var(--text-muted)' },
+};
+
+function getColor(name) { return COLOR_MAP[name] || COLOR_MAP.primary; }
+
+// ── Populate customer dropdown ──────────────────────────────────
+(function() {
+    var sel = document.getElementById('customer-select');
+    customersData.forEach(function(c) {
+        var opt = document.createElement('option');
+        opt.value = c.customer_unique_id;
+        var spend = parseFloat(c.total_spend).toLocaleString('en', {minimumFractionDigits: 0, maximumFractionDigits: 0});
+        opt.textContent = c.customer_unique_id.substring(0, 12) + '... | ' +
+                          c.orders_count + ' orders | R$' + spend +
+                          ' | ' + (c.top_category_english || 'N/A');
+        sel.appendChild(opt);
+    });
+    sel.addEventListener('change', function() {
+        document.getElementById('customer-analyze-btn').disabled = !this.value;
+    });
+})();
+
+// ── Mode switching ──────────────────────────────────────────────
+function switchMode(mode) {
+    document.querySelectorAll('.strategy-mode').forEach(function(el) { el.style.display = 'none'; });
+    document.querySelectorAll('.strategy-tab').forEach(function(el) { el.classList.remove('active'); });
+    document.getElementById('mode-' + mode).style.display = 'block';
+    event.target.closest('.strategy-tab').classList.add('active');
+}
+
+// ── Escape HTML ─────────────────────────────────────────────────
+function escapeHtml(text) {
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// STRUCTURED REPORT RENDERER — Visual cards matching UX mockups
+// ══════════════════════════════════════════════════════════════════
+
+function renderStructuredReport(data) {
+    var html = '';
+
+    // ── Hero Cards (Executive Summary) ──────────────────────────
+    if (data.executive_summary) {
+        var es = data.executive_summary;
+        html += '<div class="sr-hero-grid">';
+
+        // Alert card (left) — border-l-4 danger
+        if (es.alert) {
+            html += '<div class="sr-hero-card sr-hero-alert">' +
+                '<div class="sr-hero-top">' +
+                    '<div>' +
+                        '<span class="sr-badge sr-badge-danger">Critical Business State</span>' +
+                        '<h3 class="sr-hero-title">' + escapeHtml(es.alert.title) + '</h3>' +
+                    '</div>' +
+                    '<div class="sr-hero-icon sr-hero-icon-danger">' +
+                        '<span class="material-symbols-outlined">warning</span>' +
+                    '</div>' +
+                '</div>' +
+                '<p class="sr-hero-desc">' + escapeHtml(es.alert.description) + '</p>' +
+            '</div>';
+        }
+
+        // Opportunity card (right) — border-l-4 success
+        if (es.opportunity) {
+            html += '<div class="sr-hero-card sr-hero-opportunity">' +
+                '<div class="sr-hero-top">' +
+                    '<div>' +
+                        '<span class="sr-badge sr-badge-success">Total Addressable Opportunity</span>' +
+                        '<h3 class="sr-hero-amount">' + escapeHtml(es.opportunity.amount) + '</h3>' +
+                    '</div>' +
+                    '<div class="sr-hero-icon sr-hero-icon-success">' +
+                        '<span class="material-symbols-outlined">payments</span>' +
+                    '</div>' +
+                '</div>' +
+                '<p class="sr-hero-desc">' + escapeHtml(es.opportunity.description) + '</p>' +
+                (es.opportunity.growth_note ?
+                    '<div class="sr-growth-note">' +
+                        '<span class="material-symbols-outlined" style="font-size:14px">trending_up</span> ' +
+                        escapeHtml(es.opportunity.growth_note) +
+                    '</div>' : '') +
+            '</div>';
+        }
+
+        html += '</div>';
+    }
+
+    // ── KPI Summary Row ─────────────────────────────────────────
+    if (data.kpis && data.kpis.length) {
+        html += '<div class="sr-kpi-row">';
+        data.kpis.forEach(function(kpi) {
+            html += '<div class="sr-kpi-card">' +
+                '<div class="sr-kpi-label">' + escapeHtml(kpi.label) + '</div>' +
+                '<div class="sr-kpi-value">' + escapeHtml(kpi.value) + '</div>' +
+                '<div class="sr-kpi-detail">' + escapeHtml(kpi.detail || '') + '</div>' +
+            '</div>';
+        });
+        html += '</div>';
+    }
+
+    // ── Strategic Findings (5-card grid) ────────────────────────
+    if (data.findings && data.findings.length) {
+        html += '<div class="sr-section-header">' +
+            '<h3><span class="material-symbols-outlined" style="color:var(--primary);vertical-align:middle;margin-right:6px">analytics</span>' +
+            'Strategic Findings</h3>' +
+        '</div>';
+        html += '<div class="sr-findings-grid">';
+        data.findings.forEach(function(f) {
+            var c = getColor(f.color || 'primary');
+            html += '<div class="sr-finding-card">' +
+                '<div class="sr-finding-icon" style="background:' + c.bg + ';color:' + c.text + '">' +
+                    '<span class="material-symbols-outlined">' + escapeHtml(f.icon || 'info') + '</span>' +
+                '</div>' +
+                '<div class="sr-finding-label">' + escapeHtml(f.label) + '</div>' +
+                '<div class="sr-finding-metric" style="color:' + c.text + '">' + escapeHtml(f.metric) + '</div>' +
+                '<div class="sr-finding-desc">' + escapeHtml(f.description) + '</div>' +
+            '</div>';
+        });
+        html += '</div>';
+    }
+
+    // ── Action Items Grid ───────────────────────────────────────
+    if (data.actions && data.actions.length) {
+        html += '<div class="sr-section-header">' +
+            '<h3><span class="material-symbols-outlined" style="color:var(--danger);vertical-align:middle;margin-right:6px">bolt</span>' +
+            'Priority Actions</h3>' +
+        '</div>';
+        html += '<div class="sr-actions-grid">';
+        data.actions.forEach(function(a) {
+            var c = getColor(a.color || 'primary');
+            html += '<div class="sr-action-card" style="border-left-color:' + c.solid + '">';
+
+            // Header
+            html += '<div class="sr-action-top">' +
+                '<div>' +
+                    '<div class="sr-action-badges">' +
+                        '<span class="sr-badge" style="background:' + c.bg + ';color:' + c.text + '">' + escapeHtml(a.badge || 'Action') + '</span>' +
+                    '</div>' +
+                    '<h4 class="sr-action-title">' + escapeHtml(a.title) + '</h4>' +
+                '</div>' +
+                '<div class="sr-action-icon" style="background:' + c.bg + ';color:' + c.text + '">' +
+                    '<span class="material-symbols-outlined">' + escapeHtml(a.icon || 'task_alt') + '</span>' +
+                '</div>' +
+            '</div>';
+
+            // Metrics grid (Impact / Cost / ROI)
+            html += '<div class="sr-metrics-grid">' +
+                '<div class="sr-metric">' +
+                    '<div class="sr-metric-label">Impact</div>' +
+                    '<div class="sr-metric-value">' + escapeHtml(a.impact || 'N/A') + '</div>' +
+                '</div>' +
+                '<div class="sr-metric">' +
+                    '<div class="sr-metric-label">Cost</div>' +
+                    '<div class="sr-metric-value">' + escapeHtml(a.cost || 'N/A') + '</div>' +
+                '</div>' +
+                '<div class="sr-metric">' +
+                    '<div class="sr-metric-label">ROI</div>' +
+                    '<div class="sr-metric-value" style="color:var(--success)">' + escapeHtml(a.roi || 'N/A') + '</div>' +
+                '</div>' +
+            '</div>';
+
+            // Steps checklist
+            if (a.steps && a.steps.length) {
+                html += '<div class="sr-steps">' +
+                    '<div class="sr-steps-label">What to Do:</div>' +
+                    '<ul class="sr-checklist">';
+                a.steps.forEach(function(step, idx) {
+                    var icon = idx === 0 ? 'check_circle' : 'radio_button_unchecked';
+                    var iconColor = idx === 0 ? c.text : 'var(--text-muted)';
+                    html += '<li>' +
+                        '<span class="material-symbols-outlined" style="font-size:16px;color:' + iconColor + '">' + icon + '</span>' +
+                        '<span>' + escapeHtml(step) + '</span>' +
+                    '</li>';
+                });
+                html += '</ul></div>';
+            }
+
+            // Progress bar
+            if (a.metric_name) {
+                var progress = Math.min(Math.max(a.metric_progress || 0, 0), 100);
+                html += '<div class="sr-action-progress">' +
+                    '<div class="sr-progress-header">' +
+                        '<span>' + escapeHtml(a.metric_name) + '</span>' +
+                        '<span style="color:' + c.text + '">' + escapeHtml(a.metric_target || '') + '</span>' +
+                    '</div>' +
+                    '<div class="sr-progress-track">' +
+                        '<div class="sr-progress-fill" style="width:' + progress + '%;background:' + c.solid + '"></div>' +
+                    '</div>' +
+                '</div>';
+            }
+
+            html += '</div>';
+        });
+        html += '</div>';
+    }
+
+    // ── Growth Plays Timeline ───────────────────────────────────
+    if (data.growth_plays && data.growth_plays.length) {
+        html += '<div class="sr-section-header">' +
+            '<h3><span class="material-symbols-outlined" style="color:var(--success);vertical-align:middle;margin-right:6px">trending_up</span>' +
+            'Strategic Growth Plays</h3>' +
+        '</div>';
+        html += '<div class="sr-growth-timeline">';
+        data.growth_plays.forEach(function(phase) {
+            var phaseNum = phase.phase || 1;
+            var isActive = phaseNum === 1;
+            html += '<div class="sr-phase">';
+            html += '<div class="sr-phase-header">' +
+                '<div class="sr-phase-number' + (isActive ? ' active' : '') + '">' + phaseNum + '</div>' +
+                '<div>' +
+                    '<h4 class="sr-phase-title">' + escapeHtml(phase.title) + '</h4>' +
+                    '<span class="sr-phase-time">' + escapeHtml(phase.timeframe) + '</span>' +
+                '</div>' +
+            '</div>';
+
+            if (phase.items && phase.items.length) {
+                phase.items.forEach(function(item) {
+                    var catColors = {
+                        'Logistics': 'var(--success)', 'Commercial': 'var(--primary)',
+                        'Infrastructure': 'var(--warning)', 'Strategic': 'var(--text-muted)'
+                    };
+                    var catColor = catColors[item.category] || 'var(--primary)';
+                    html += '<div class="sr-play-card">' +
+                        '<div class="sr-play-top">' +
+                            '<span class="sr-play-category" style="color:' + catColor + '">' + escapeHtml(item.category || '') + '</span>' +
+                        '</div>' +
+                        '<div class="sr-play-title">' + escapeHtml(item.title) + '</div>' +
+                        '<div class="sr-play-desc">' + escapeHtml(item.description) + '</div>' +
+                    '</div>';
+                });
+            }
+            html += '</div>';
+        });
+        html += '</div>';
+    }
+
+    // ── Risk Alerts ─────────────────────────────────────────────
+    if (data.risk_alerts && data.risk_alerts.length) {
+        html += '<div class="sr-section-header">' +
+            '<h3><span class="material-symbols-outlined" style="color:var(--danger);vertical-align:middle;margin-right:6px">shield</span>' +
+            'Risk Alerts</h3>' +
+        '</div>';
+        html += '<div class="sr-risk-list">';
+        data.risk_alerts.forEach(function(r) {
+            var sevColor = r.severity === 'high' ? 'danger' : (r.severity === 'medium' ? 'warning' : 'primary');
+            var c = getColor(sevColor);
+            html += '<div class="sr-risk-card" style="border-left-color:' + c.solid + '">' +
+                '<div class="sr-risk-header">' +
+                    '<span class="material-symbols-outlined" style="color:' + c.text + ';font-size:18px">warning</span>' +
+                    '<strong>' + escapeHtml(r.title) + '</strong>' +
+                    '<span class="sr-badge" style="background:' + c.bg + ';color:' + c.text + ';font-size:0.6rem">' + escapeHtml(r.severity || 'medium').toUpperCase() + '</span>' +
+                '</div>' +
+                '<p>' + escapeHtml(r.description) + '</p>' +
+            '</div>';
+        });
+        html += '</div>';
+    }
+
+    return html;
+}
+
+// ── Markdown fallback formatter (for customer reports and non-JSON) ──
+function formatReport(text) {
+    text = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    text = text.replace(/^####\s+(.+)$/gm, '<h4>$1</h4>');
+    text = text.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
+    text = text.replace(/^##\s+(.+)$/gm, '<h2 class="report-h2">$1</h2>');
+    text = text.replace(/^#\s+(.+)$/gm, '<h2 class="report-h1">$1</h2>');
+    text = text.replace(/^---+$/gm, '<hr>');
+    text = text.replace(/^[-\u2022]\s+(.+)$/gm, '<li>$1</li>');
+    text = text.replace(/(<li>.*?<\/li>(\s*<li>.*?<\/li>)*)/gs, '<ul>$1</ul>');
+    text = text.replace(/^\d+\.\s+(.+)$/gm, '<li class="numbered">$1</li>');
+    text = text.replace(/(R\$[\d,\.]+)/g, '<span class="money">$1</span>');
+    text = text.replace(/\n\n/g, '</p><p>');
+    text = text.replace(/\n/g, '<br>');
+    text = '<p>' + text + '</p>';
+    text = text.replace(/<p>\s*<\/p>/g, '');
+    text = text.replace(/<p>\s*(<h[234])/g, '$1');
+    text = text.replace(/(<\/h[234]>)\s*<\/p>/g, '$1');
+    text = text.replace(/<p>\s*<hr>/g, '<hr>');
+    text = text.replace(/<hr>\s*<\/p>/g, '<hr>');
+    text = text.replace(/<p>\s*<ul>/g, '<ul>');
+    text = text.replace(/<\/ul>\s*<\/p>/g, '</ul>');
+    return text;
+}
+
+// ── Try to parse JSON from raw text ─────────────────────────────
+function tryParseStructuredReport(rawText) {
+    if (!rawText) return null;
+    var text = rawText.trim();
+    // Direct parse
+    try { return JSON.parse(text); } catch(e) {}
+    // Code block extraction
+    var m = text.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
+    if (m) { try { return JSON.parse(m[1]); } catch(e) {} }
+    // First { to last }
+    var first = text.indexOf('{');
+    var last = text.lastIndexOf('}');
+    if (first !== -1 && last > first) {
+        try { return JSON.parse(text.substring(first, last + 1)); } catch(e) {}
+    }
+    return null;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// GENERATE & POLL
+// ══════════════════════════════════════════════════════════════════
+
+function generateWeekly() {
+    document.getElementById('weekly-welcome').style.display = 'none';
+    document.getElementById('weekly-report').style.display = 'none';
+    document.getElementById('weekly-progress').style.display = 'block';
+
+    for (var i = 0; i < 4; i++) {
+        var card = document.getElementById('weekly-agent-' + i);
+        card.className = 'agent-card';
+        card.querySelector('.agent-status-icon').innerHTML = '<span class="material-symbols-outlined">radio_button_unchecked</span>';
+        card.querySelector('.agent-status-icon').className = 'agent-status-icon queued';
+        card.querySelector('.agent-status-text').textContent = 'Queued';
+        card.querySelector('.agent-preview-text').textContent = '';
+    }
+    document.getElementById('weekly-progress-bar').style.width = '0%';
+    document.getElementById('weekly-progress-pct').textContent = '0%';
+
+    fetch('/api/strategy/generate', { method: 'POST' })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            pollStatus(data.report_id, 'weekly');
+        });
+}
+
+function generateCustomer() {
+    var customerId = document.getElementById('customer-select').value;
+    if (!customerId) return;
+
+    document.getElementById('customer-welcome').style.display = 'none';
+    document.getElementById('customer-report').style.display = 'none';
+    document.getElementById('customer-progress').style.display = 'block';
+
+    for (var i = 0; i < 4; i++) {
+        var card = document.getElementById('customer-agent-' + i);
+        card.className = 'agent-card';
+        card.querySelector('.agent-status-icon').innerHTML = '<span class="material-symbols-outlined">radio_button_unchecked</span>';
+        card.querySelector('.agent-status-icon').className = 'agent-status-icon queued';
+        card.querySelector('.agent-status-text').textContent = 'Queued';
+        card.querySelector('.agent-preview-text').textContent = '';
+    }
+    document.getElementById('customer-progress-bar').style.width = '0%';
+    document.getElementById('customer-progress-pct').textContent = '0%';
+
+    fetch('/api/strategy/generate-customer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customer_id: customerId }),
+    })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            pollStatus(data.report_id, 'customer');
+        });
+}
+
+function pollStatus(reportId, mode) {
+    if (currentPollInterval) clearInterval(currentPollInterval);
+
+    currentPollInterval = setInterval(function() {
+        fetch('/api/strategy/status/' + reportId)
+            .then(function(r) { return r.json(); })
+            .then(function(status) {
+                var agentsDone = status.agents_done ? status.agents_done.length : 0;
+                var totalAgents = 4;
+
+                var pct = Math.round((agentsDone / totalAgents) * 100);
+                if (status.status === 'running' && agentsDone === 0) pct = 5;
+                document.getElementById(mode + '-progress-bar').style.width = pct + '%';
+                document.getElementById(mode + '-progress-pct').textContent = pct + '%';
+
+                for (var i = 0; i < totalAgents; i++) {
+                    var card = document.getElementById(mode + '-agent-' + i);
+                    if (i < agentsDone) {
+                        card.className = 'agent-card done';
+                        card.querySelector('.agent-status-icon').innerHTML = '<span class="material-symbols-outlined">check_circle</span>';
+                        card.querySelector('.agent-status-icon').className = 'agent-status-icon done';
+                        card.querySelector('.agent-status-text').textContent = 'Done';
+                        var agentName = status.agents_done[i];
+                        var preview = status.agent_previews[agentName] || '';
+                        card.querySelector('.agent-preview-text').textContent = preview.substring(0, 120);
+                    } else if (i === agentsDone && status.status === 'running') {
+                        card.className = 'agent-card running';
+                        card.querySelector('.agent-status-icon').innerHTML = '<span class="material-symbols-outlined">sync</span>';
+                        card.querySelector('.agent-status-icon').className = 'agent-status-icon running';
+                        card.querySelector('.agent-status-text').textContent = 'Running...';
+                    }
+                }
+
+                if (status.status === 'complete') {
+                    clearInterval(currentPollInterval);
+                    currentPollInterval = null;
+                    showReport(mode, status);
+                } else if (status.status === 'error') {
+                    clearInterval(currentPollInterval);
+                    currentPollInterval = null;
+                    showError(mode, status.error);
+                }
+            });
+    }, 3000);
+}
+
+// ── Show Report ─────────────────────────────────────────────────
+function showReport(mode, status) {
+    document.getElementById(mode + '-progress').style.display = 'none';
+    document.getElementById(mode + '-report').style.display = 'block';
+
+    var content = document.getElementById(mode + '-report-content');
+
+    if (mode === 'weekly') {
+        // Try structured report first
+        var structured = status.structured_report || tryParseStructuredReport(status.final_report);
+        if (structured && structured.executive_summary) {
+            content.innerHTML = renderStructuredReport(structured);
+        } else {
+            // Fallback to markdown
+            content.innerHTML = '<div class="report-content">' + formatReport(status.final_report || 'No report content.') + '</div>';
+        }
+    } else {
+        // Customer reports use markdown
+        content.innerHTML = '<div class="report-content customer-action-card">' + formatReport(status.final_report || 'No report content.') + '</div>';
+    }
+
+    var timestamp = mode === 'customer'
+        ? document.getElementById('customer-report-timestamp')
+        : document.getElementById('weekly-report-timestamp');
+    if (timestamp) {
+        var ts = status.completed_at || new Date().toISOString();
+        timestamp.innerHTML = '<span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle;margin-right:4px">schedule</span>Generated: ' + ts.replace('T', ' ').substring(0, 19) +
+            ' <span class="saved-badge"><span class="material-symbols-outlined" style="font-size:12px;vertical-align:middle">save</span> Saved</span>';
+    }
+
+    // Update agent details
+    var detailsDiv = document.getElementById(mode + '-agent-details');
+    detailsDiv.innerHTML = '';
+    if (status.agents_done && status.agent_previews) {
+        status.agents_done.forEach(function(name) {
+            var preview = status.agent_previews[name] || '';
+            var card = document.createElement('div');
+            card.className = 'agent-detail-card';
+            card.innerHTML = '<div class="agent-detail-name">' + escapeHtml(name) + '</div>' +
+                             '<div class="agent-detail-preview">' + formatReport(preview) + '</div>';
+            detailsDiv.appendChild(card);
+        });
+    }
+}
+
+function showError(mode, errorMsg) {
+    document.getElementById(mode + '-progress').style.display = 'none';
+    var welcomeEl = document.getElementById(mode + '-welcome');
+    welcomeEl.style.display = 'block';
+    var existing = welcomeEl.querySelector('.error-msg');
+    if (existing) existing.remove();
+    var errDiv = document.createElement('div');
+    errDiv.className = 'error-msg';
+    errDiv.textContent = 'Error: ' + (errorMsg || 'Unknown error. Please check your ANTHROPIC_API_KEY.');
+    welcomeEl.insertBefore(errDiv, welcomeEl.firstChild);
+}
+
+// ── Load cached report (from server-rendered data) ───────────────
+function loadCachedReport(mode) {
+    if (mode === 'weekly') {
+        document.getElementById('weekly-welcome').style.display = 'none';
+        document.getElementById('weekly-report').style.display = 'block';
+        var content = document.getElementById('weekly-report-content');
+        if (cachedStructuredReport && cachedStructuredReport.executive_summary) {
+            content.innerHTML = renderStructuredReport(cachedStructuredReport);
+        }
+    } else {
+        document.getElementById('customer-welcome').style.display = 'none';
+        document.getElementById('customer-report').style.display = 'block';
+    }
+}
+
+// ── Toggle agent details ────────────────────────────────────────
+function toggleAgentDetails(mode) {
+    var details = document.getElementById(mode + '-agent-details');
+    var arrow = document.getElementById(mode + '-details-arrow');
+    if (details.style.display === 'none') {
+        details.style.display = 'block';
+        arrow.textContent = 'expand_more';
+    } else {
+        details.style.display = 'none';
+        arrow.textContent = 'chevron_right';
+    }
+}
+
+// ── Render cached report on page load ───────────────────────────
+(function() {
+    var weeklyContent = document.getElementById('weekly-report-content');
+    if (weeklyContent) {
+        if (cachedStructuredReport && cachedStructuredReport.executive_summary) {
+            weeklyContent.innerHTML = renderStructuredReport(cachedStructuredReport);
+        } else if (weeklyContent.textContent.trim()) {
+            // Try parsing the raw text as JSON
+            var parsed = tryParseStructuredReport(weeklyContent.textContent);
+            if (parsed && parsed.executive_summary) {
+                weeklyContent.innerHTML = renderStructuredReport(parsed);
+            } else {
+                weeklyContent.innerHTML = '<div class="report-content">' + formatReport(weeklyContent.textContent) + '</div>';
+            }
+        }
+    }
+    var customerContent = document.getElementById('customer-report-content');
+    if (customerContent && customerContent.textContent.trim() && !customerContent.querySelector('h2')) {
+        customerContent.innerHTML = formatReport(customerContent.textContent);
+    }
+})();
+</script>
+{% endblock %}

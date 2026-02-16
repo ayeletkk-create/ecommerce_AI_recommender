@@ -254,8 +254,8 @@
     var data = {{ monthly_chart|safe }};
     if (data.labels.length > 0) {
         Plotly.newPlot('chart-monthly', [
-            {x: data.labels, y: data.gmv, type: 'bar', name: 'GMV (R$)', marker: {color: '#0984e3'}},
-            {x: data.labels, y: data.aov, type: 'scatter', mode: 'lines+markers', name: 'AOV (R$)', yaxis: 'y2', line: {color: '#d63031', width: 2}}
+            {x: data.labels, y: data.gmv, type: 'bar', name: 'GMV (R$)', marker: {color: '#135bec'}},
+            {x: data.labels, y: data.aov, type: 'scatter', mode: 'lines+markers', name: 'AOV (R$)', yaxis: 'y2', line: {color: '#ef4444', width: 2}}
         ], {
             margin: {t: 10, b: 40, l: 70, r: 70},
             yaxis: {title: 'GMV (R$)'},
@@ -271,7 +271,7 @@
     var data = {{ concentration_chart|safe }};
     if (data.labels.length > 0) {
         var colors = data.labels.map(function(l, i) {
-            return i === 0 ? '#d63031' : i < 3 ? '#e17055' : '#0984e3';
+            return i === 0 ? '#ef4444' : i < 3 ? '#f97316' : '#135bec';
         });
         Plotly.newPlot('chart-concentration', [{
             x: data.labels, y: data.values, type: 'bar',
@@ -293,7 +293,7 @@
     if (data.labels.length > 0) {
         Plotly.newPlot('chart-growth', [{
             y: data.labels.reverse(), x: data.values.reverse(), type: 'bar', orientation: 'h',
-            marker: {color: '#00b894'},
+            marker: {color: '#10b981'},
             text: data.values.map(function(v) { return '+' + v + '%'; }),
             textposition: 'outside'
         }], {
@@ -310,7 +310,7 @@
     if (data.labels.length > 0) {
         Plotly.newPlot('chart-decline', [{
             y: data.labels.reverse(), x: data.values.reverse(), type: 'bar', orientation: 'h',
-            marker: {color: '#d63031'},
+            marker: {color: '#ef4444'},
             text: data.values.map(function(v) { return v + '%'; }),
             textposition: 'outside'
         }], {
@@ -326,8 +326,8 @@
     var data = {{ delivery_chart|safe }};
     if (data.labels.length > 0) {
         Plotly.newPlot('chart-delivery', [
-            {x: data.labels, y: data.avg, type: 'bar', name: 'Avg Days', marker: {color: '#e17055'}},
-            {x: data.labels, y: data.p90, type: 'scatter', mode: 'lines+markers', name: 'P90 Days', line: {color: '#d63031', width: 2, dash: 'dot'}}
+            {x: data.labels, y: data.avg, type: 'bar', name: 'Avg Days', marker: {color: '#f97316'}},
+            {x: data.labels, y: data.p90, type: 'scatter', mode: 'lines+markers', name: 'P90 Days', line: {color: '#ef4444', width: 2, dash: 'dot'}}
         ], {
             margin: {t: 10, b: 40, l: 50, r: 20},
             yaxis: {title: 'Days'},
@@ -342,7 +342,7 @@
     var data = {{ geo_chart|safe }};
     if (data.labels.length > 0) {
         var colors = data.aov.map(function(v) {
-            return v >= 180 ? '#00b894' : v >= 150 ? '#fdcb6e' : '#0984e3';
+            return v >= 180 ? '#10b981' : v >= 150 ? '#f59e0b' : '#135bec';
         });
         Plotly.newPlot('chart-geo', [{
             x: data.labels, y: data.aov, type: 'bar',
@@ -365,7 +365,7 @@
             y: data.labels.slice().reverse(),
             x: data.revenue.slice().reverse(),
             type: 'bar', orientation: 'h',
-            marker: {color: '#6c5ce7'},
+            marker: {color: '#8b5cf6'},
             text: data.pct.slice().reverse().map(function(v) { return v + '%'; }),
             textposition: 'outside'
         }], {
@@ -381,8 +381,8 @@
     var data = {{ tenure_chart|safe }};
     if (data.labels.length > 0) {
         Plotly.newPlot('chart-tenure', [
-            {x: data.labels, y: data.sellers, type: 'bar', name: 'Sellers', marker: {color: '#0984e3'}},
-            {x: data.labels, y: data.avg_orders, type: 'scatter', mode: 'lines+markers', name: 'Avg Orders', yaxis: 'y2', line: {color: '#00b894', width: 3}}
+            {x: data.labels, y: data.sellers, type: 'bar', name: 'Sellers', marker: {color: '#135bec'}},
+            {x: data.labels, y: data.avg_orders, type: 'scatter', mode: 'lines+markers', name: 'Avg Orders', yaxis: 'y2', line: {color: '#10b981', width: 3}}
         ], {
             margin: {t: 10, b: 40, l: 60, r: 60},
             yaxis: {title: 'Sellers'},

@@ -151,7 +151,7 @@
     var data = {{ rec_chart|safe }};
     if (data.labels && data.labels.length > 0) {
         var colors = data.sources.map(function(s) {
-            return s === 'association_rule' ? '#00b894' : '#0984e3';
+            return s === 'association_rule' ? '#10b981' : '#135bec';
         });
         Plotly.newPlot('chart-recs', [{
             y: data.labels, x: data.lifts, type: 'bar', orientation: 'h',

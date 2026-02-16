@@ -210,7 +210,7 @@ async function runBundleSim() {
         y: data.chart_data.projected_revenue,
         type: 'scatter',
         mode: 'lines+markers',
-        line: { color: '#0984e3', width: 3 },
+        line: { color: '#135bec', width: 3 },
         marker: { size: 8 },
         hovertemplate: 'Discount: %{x}%<br>Revenue Impact: ' + 'R$%{y:,.0f}<extra></extra>',
     }], {
@@ -227,7 +227,7 @@ async function runBundleSim() {
         '<tr><td>Combined price</td><td>' + brl(data.combined_price) + '</td></tr>' +
         '<tr><td>Bundle price</td><td><strong>' + brl(data.bundle_price) + '</strong></td></tr>' +
         '<tr><td>Current AOV</td><td>' + brl(data.current_aov) + '</td></tr>' +
-        '<tr><td>AOV increase</td><td style="color:#00b894;font-weight:700;">' + brl(data.aov_increase) + '</td></tr>' +
+        '<tr><td>AOV increase</td><td style="color:#10b981;font-weight:700;">' + brl(data.aov_increase) + '</td></tr>' +
         '<tr><td>Baseline monthly bundles</td><td>' + data.baseline_monthly_bundles + '</td></tr>' +
         '<tr><td>Historical co-purchases</td><td>' + data.historical_co_count + '</td></tr>' +
         '</table>';
@@ -250,8 +250,8 @@ async function runWinbackSim() {
 
     var cd = data.chart_data;
     Plotly.newPlot('winback-chart', [
-        { x: cd.reactivation_rates, y: cd.roi, type: 'scatter', mode: 'lines+markers', name: 'ROI %', line: { color: '#00b894', width: 3 }, marker: { size: 8 }, yaxis: 'y' },
-        { x: cd.reactivation_rates, y: cd.recovered_revenue, type: 'bar', name: 'Recovered R$', marker: { color: '#0984e3', opacity: 0.4 }, yaxis: 'y2' },
+        { x: cd.reactivation_rates, y: cd.roi, type: 'scatter', mode: 'lines+markers', name: 'ROI %', line: { color: '#10b981', width: 3 }, marker: { size: 8 }, yaxis: 'y' },
+        { x: cd.reactivation_rates, y: cd.recovered_revenue, type: 'bar', name: 'Recovered R$', marker: { color: '#135bec', opacity: 0.4 }, yaxis: 'y2' },
     ], {
         margin: { t: 10, b: 50, l: 60, r: 60 },
         height: 280,
@@ -268,7 +268,7 @@ async function runWinbackSim() {
         '<tr><td>Average CLV per customer</td><td>' + brl(data.avg_clv) + '</td></tr>' +
         '<tr><td>Target customers</td><td>' + data.target_customers.toLocaleString() + '</td></tr>' +
         '<tr><td>Reactivation rate</td><td>' + data.reactivation_rate_pct + '%</td></tr>' +
-        '<tr><td>Recovered revenue</td><td style="color:#00b894;font-weight:700;">' + brl(data.recovered_revenue) + '</td></tr>' +
+        '<tr><td>Recovered revenue</td><td style="color:#10b981;font-weight:700;">' + brl(data.recovered_revenue) + '</td></tr>' +
         '<tr><td>Campaign cost</td><td>' + brl(data.cost_estimate) + '</td></tr>' +
         '<tr><td>Net profit</td><td style="font-weight:700;">' + brl(data.recovered_revenue - data.cost_estimate) + '</td></tr>' +
         '</table>';
@@ -288,7 +288,7 @@ async function runAovSim() {
         kpiCard('Bundles Needed', data.recommended_bundles.length, data.achievable ? 'Target achievable' : 'May need more bundles');
 
     var cd = data.chart_data;
-    var barColors = cd.feasibility.map(function(f) { return f >= 70 ? '#00b894' : f >= 40 ? '#fdcb6e' : '#d63031'; });
+    var barColors = cd.feasibility.map(function(f) { return f >= 70 ? '#10b981' : f >= 40 ? '#f59e0b' : '#ef4444'; });
     Plotly.newPlot('aov-chart', [{
         x: cd.aov_uplift,
         y: cd.labels,
@@ -324,8 +324,8 @@ async function runClusterSim() {
 
     var cd = data.chart_data;
     Plotly.newPlot('cluster-chart', [
-        { x: cd.budgets, y: cd.roi, type: 'scatter', mode: 'lines+markers', name: 'ROI %', line: { color: '#6c5ce7', width: 3 }, marker: { size: 8 } },
-        { x: cd.budgets, y: cd.customers_upgraded, type: 'bar', name: 'Customers Upgraded', marker: { color: '#0984e3', opacity: 0.4 }, yaxis: 'y2' },
+        { x: cd.budgets, y: cd.roi, type: 'scatter', mode: 'lines+markers', name: 'ROI %', line: { color: '#8b5cf6', width: 3 }, marker: { size: 8 } },
+        { x: cd.budgets, y: cd.customers_upgraded, type: 'bar', name: 'Customers Upgraded', marker: { color: '#135bec', opacity: 0.4 }, yaxis: 'y2' },
     ], {
         margin: { t: 10, b: 50, l: 60, r: 60 },
         height: 280,
@@ -345,7 +345,7 @@ async function runClusterSim() {
         '<tr><td>CLV increase/customer</td><td>' + brl(data.clv_increase_per_customer) + '</td></tr>' +
         '<tr><td>Budget</td><td>' + brl(data.budget) + '</td></tr>' +
         '<tr><td>Conversion rate</td><td>' + data.conversion_rate + '%</td></tr>' +
-        '<tr><td>Projected total CLV increase</td><td style="color:#00b894;font-weight:700;">' + brl(data.projected_clv_increase) + '</td></tr>' +
+        '<tr><td>Projected total CLV increase</td><td style="color:#10b981;font-weight:700;">' + brl(data.projected_clv_increase) + '</td></tr>' +
         '</table>';
 }
 </script>

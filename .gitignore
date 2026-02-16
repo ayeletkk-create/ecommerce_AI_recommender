@@ -212,3 +212,4 @@ models/*.joblib
 
 # Data files
 olist files/
+data/reports/

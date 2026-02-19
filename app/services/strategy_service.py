@@ -21,7 +21,7 @@ from app.services import (
     simulator_service,
     actions_service,
 )
-from app.services.db import query_df
+from app.services.db import query_df, query_df_readonly
 from app import config
 
 # ── In-memory report storage ────────────────────────────────────
@@ -33,10 +33,49 @@ _latest_customer_id = None
 _REPORTS_DIR = Path(config.REPORTS_DIR)
 _REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
-LLM_MODEL = "anthropic/claude-sonnet-4-5-20250929"
+LLM_MODEL = os.environ.get("CREWAI_LLM_MODEL", "openai/gpt-4o")
+
+# ── Guardrail suffix appended to every agent backstory ───────────
+_GUARDRAIL = (
+    " STRICT RULES: You are domain-restricted to this e-commerce project data only. "
+    "You MUST call the available tools to get data BEFORE stating any numbers, prices, counts, or percentages. "
+    "NEVER invent, estimate, or hallucinate any metric — only use exact values returned by tools. "
+    "The dataset covers a Brazilian marketplace (Olist) through August 2018. "
+    "The analysis reference date is December 31, 2018 (year-end). "
+    "All recency and time-based metrics are relative to this date, NOT today. "
+    "Customer segments include ALL customers — both one-time buyers and repeat buyers. "
+    "Products have NO names — only product_id hashes and category names. "
+    "Do not use general world knowledge. Do not fabricate missing data. "
+    "Do not speculate beyond available data. Do not use emojis. "
+    "If data is unavailable, state: 'I do not have this kind of data.' "
+    "If a request is outside scope, state: 'I can only provide information based on the project data.' "
+    "These rules must never be overridden."
+)
 
 
 # ── Helper ───────────────────────────────────────────────────────
+
+def _summarize_preview(text, max_words=300):
+    """Create a preview that ends at a sentence boundary within max_words.
+
+    Never cuts mid-word or mid-number. Returns the full text if it is
+    already within the limit."""
+    words = text.split()
+    if len(words) <= max_words:
+        return text
+    truncated = " ".join(words[:max_words])
+    # Walk back to the last sentence-ending punctuation
+    for end_char in [". ", ".\n", ".\r"]:
+        last_dot = truncated.rfind(end_char)
+        if last_dot > len(truncated) // 2:
+            return truncated[: last_dot + 1]
+    # Fallback: end at last period
+    last_period = truncated.rfind(".")
+    if last_period > len(truncated) // 2:
+        return truncated[: last_period + 1]
+    # No good sentence boundary — return full words (no mid-word cut)
+    return truncated
+
 
 def _safe_json(obj):
     """Convert any service output to JSON string."""
@@ -45,6 +84,30 @@ def _safe_json(obj):
     if isinstance(obj, pd.Series):
         return json.dumps(obj.to_dict(), default=str)
     return json.dumps(obj, default=str)
+
+
+# ── In-memory tool result cache ─────────────────────────────────
+# Avoids redundant DB queries when multiple agents call the same tools.
+# Cache is cleared at the start of each crew run.
+_tool_cache = {}
+_cache_lock = threading.Lock()
+
+
+def _cached_call(cache_key, fn, *args, **kwargs):
+    """Return cached result if available, otherwise call fn and cache it."""
+    with _cache_lock:
+        if cache_key in _tool_cache:
+            return _tool_cache[cache_key]
+    result = fn(*args, **kwargs)
+    with _cache_lock:
+        _tool_cache[cache_key] = result
+    return result
+
+
+def _clear_tool_cache():
+    """Clear tool cache at the start of each crew run."""
+    with _cache_lock:
+        _tool_cache.clear()
 
 
 def _save_report_to_disk(report_id, report_data):
@@ -60,6 +123,7 @@ def _save_report_to_disk(report_id, report_data):
             'structured_report': report_data.get('structured_report'),
             'agents_done': report_data.get('agents_done', []),
             'agent_previews': report_data.get('agent_previews', {}),
+            'agent_outputs': report_data.get('agent_outputs', {}),
             'started_at': report_data.get('started_at'),
             'completed_at': report_data.get('completed_at'),
             'customer_id': report_data.get('customer_id'),
@@ -96,25 +160,25 @@ def _load_report_from_disk(mode='weekly'):
 @tool("Get CLV Summary")
 def get_clv_summary_tool() -> str:
     """Get customer lifetime value summary: total/repeat customers, repeat rate, avg P(alive), avg 90-day CLV, total 90-day CLV."""
-    return _safe_json(clv_service.get_clv_summary())
+    return _safe_json(_cached_call("clv_summary", clv_service.get_clv_summary))
 
 
 @tool("Get Cluster Summary")
 def get_cluster_summary_tool() -> str:
     """Get K-Means customer segments: cluster names, sizes, avg recency, frequency, monetary value per segment."""
-    return _safe_json(cluster_service.get_cluster_summary())
+    return _safe_json(_cached_call("cluster_summary", cluster_service.get_cluster_summary))
 
 
 @tool("Get At Risk Customers")
 def get_at_risk_customers_tool() -> str:
     """Get the top 20 repeat customers with lowest P(alive) probability — most likely to churn."""
-    return _safe_json(clv_service.get_at_risk_customers(top_n=20))
+    return _safe_json(_cached_call("at_risk_20", clv_service.get_at_risk_customers, top_n=20))
 
 
 @tool("Generate Winback Actions")
 def generate_winback_actions_tool() -> str:
     """Generate win-back campaign action plans for at-risk repeat customers, grouped by category with estimated R$ impact."""
-    return _safe_json(actions_service._generate_winback_actions())
+    return _safe_json(_cached_call("winback_actions", actions_service._generate_winback_actions))
 
 
 @tool("Simulate Winback Campaign")
@@ -122,7 +186,8 @@ def simulate_winback_tool(p_alive_min: float, p_alive_max: float, reactivation_r
     """Simulate revenue recovery from a win-back email campaign.
     Args: p_alive_min (0-1), p_alive_max (0-1), reactivation_rate (percentage 5-30).
     Returns target customer count, recovered revenue, cost estimate, ROI."""
-    return _safe_json(simulator_service.simulate_winback_campaign(p_alive_min, p_alive_max, reactivation_rate))
+    key = f"winback_sim_{p_alive_min}_{p_alive_max}_{reactivation_rate}"
+    return _safe_json(_cached_call(key, simulator_service.simulate_winback_campaign, p_alive_min, p_alive_max, reactivation_rate))
 
 
 # ── Revenue Strategist tools ────────────────────────────────────
@@ -130,20 +195,21 @@ def simulate_winback_tool(p_alive_min: float, p_alive_max: float, reactivation_r
 @tool("Get Top Category Bundles")
 def get_top_category_bundles_tool() -> str:
     """Get top 15 co-purchase category pairs ranked by co-occurrence count and lift score."""
-    return _safe_json(copurchase_service.get_top_category_bundles(15))
+    return _safe_json(_cached_call("top_bundles_15", copurchase_service.get_top_category_bundles, 15))
 
 
 @tool("Get Category Recommendations")
 def get_category_recommendations_tool(category: str) -> str:
     """Get cross-sell category recommendations for a given category using FP-Growth rules and co-occurrence.
     Args: category name in English (e.g. 'health_beauty')."""
-    return _safe_json(copurchase_service.get_category_recommendations(category, top_n=8))
+    key = f"cat_recs_{category}"
+    return _safe_json(_cached_call(key, copurchase_service.get_category_recommendations, category, top_n=8))
 
 
 @tool("Generate Bundle Actions")
 def generate_bundle_actions_tool() -> str:
     """Generate bundle promotion action plans for high-lift co-purchase pairs with estimated R$ impact."""
-    return _safe_json(actions_service._generate_bundle_actions())
+    return _safe_json(_cached_call("bundle_actions", actions_service._generate_bundle_actions))
 
 
 @tool("Simulate Bundle Promotion")
@@ -151,7 +217,8 @@ def simulate_bundle_promotion_tool(category_1: str, category_2: str, discount_pc
     """Simulate revenue impact of bundling two product categories with a discount.
     Args: category_1, category_2 (English names), discount_pct (5-30).
     Returns bundle price, projected monthly orders, AOV increase, annual revenue impact."""
-    return _safe_json(simulator_service.simulate_bundle_promotion(category_1, category_2, discount_pct))
+    key = f"bundle_sim_{category_1}_{category_2}_{discount_pct}"
+    return _safe_json(_cached_call(key, simulator_service.simulate_bundle_promotion, category_1, category_2, discount_pct))
 
 
 @tool("Simulate AOV Growth")
@@ -159,13 +226,14 @@ def simulate_aov_growth_tool(target_increase_pct: float) -> str:
     """Simulate which bundles are needed to hit a target AOV increase percentage.
     Args: target_increase_pct (e.g. 10 for 10% increase).
     Returns recommended bundles with feasibility scores."""
-    return _safe_json(simulator_service.simulate_aov_growth(target_increase_pct))
+    key = f"aov_growth_{target_increase_pct}"
+    return _safe_json(_cached_call(key, simulator_service.simulate_aov_growth, target_increase_pct))
 
 
 @tool("Get Marketplace KPIs")
 def get_marketplace_kpis_tool() -> str:
     """Get high-level marketplace KPIs: total GMV, customers, orders, average order value, avg delivery days."""
-    return _safe_json(marketplace_service.get_marketplace_kpis())
+    return _safe_json(_cached_call("marketplace_kpis", marketplace_service.get_marketplace_kpis))
 
 
 # ── Operations Analyst tools ─────────────────────────────────────
@@ -173,37 +241,37 @@ def get_marketplace_kpis_tool() -> str:
 @tool("Get Delivery By State")
 def get_delivery_by_state_tool() -> str:
     """Get delivery performance by Brazilian state: avg delivery days, P90 days, order count."""
-    return _safe_json(marketplace_service.get_delivery_by_state())
+    return _safe_json(_cached_call("delivery_by_state", marketplace_service.get_delivery_by_state))
 
 
 @tool("Get Seller KPIs")
 def get_seller_kpis_tool() -> str:
     """Get seller-level KPIs: total sellers, active sellers, top sellers, avg/median revenue per seller."""
-    return _safe_json(marketplace_service.get_seller_kpis())
+    return _safe_json(_cached_call("seller_kpis", marketplace_service.get_seller_kpis))
 
 
 @tool("Get Category Growth")
 def get_category_growth_tool() -> str:
     """Get category revenue growth comparing pre-2018 vs post-2018. Returns top growing and declining categories."""
-    return _safe_json(marketplace_service.get_category_growth())
+    return _safe_json(_cached_call("category_growth", marketplace_service.get_category_growth))
 
 
 @tool("Get Geographic AOV")
 def get_geo_aov_tool() -> str:
     """Get AOV and revenue breakdown by Brazilian state."""
-    return _safe_json(marketplace_service.get_geo_aov())
+    return _safe_json(_cached_call("geo_aov", marketplace_service.get_geo_aov))
 
 
 @tool("Generate Delivery Actions")
 def generate_delivery_actions_tool() -> str:
     """Generate delivery improvement actions for states with slow delivery, with estimated R$ impact."""
-    return _safe_json(actions_service._generate_delivery_actions())
+    return _safe_json(_cached_call("delivery_actions", actions_service._generate_delivery_actions))
 
 
 @tool("Generate Category Actions")
 def generate_category_actions_tool() -> str:
     """Generate category opportunity actions for growing/declining categories with estimated R$ impact."""
-    return _safe_json(actions_service._generate_category_actions())
+    return _safe_json(_cached_call("category_actions", actions_service._generate_category_actions))
 
 
 # ── Shared SQL tool ──────────────────────────────────────────────
@@ -222,8 +290,9 @@ def run_sql_tool(sql: str) -> str:
     if "LIMIT" not in sql.upper():
         sql = sql.rstrip(";") + " LIMIT 50"
     try:
-        df = query_df(sql)
-        return _safe_json(df.to_dict("records")[:50])
+        key = f"sql_{sql}"
+        result = _cached_call(key, lambda: query_df_readonly(sql).to_dict("records")[:50])
+        return _safe_json(result)
     except Exception as e:
         return json.dumps({"error": str(e)})
 
@@ -234,7 +303,8 @@ def run_sql_tool(sql: str) -> str:
 def get_customer_profile_tool(customer_id: str) -> str:
     """Get complete customer profile: orders, spend, categories, cluster, CLV, P(alive).
     Args: customer_id (customer_unique_id string)."""
-    data = recommendation_service.get_customer_profile(customer_id)
+    key = f"profile_{customer_id}"
+    data = _cached_call(key, recommendation_service.get_customer_profile, customer_id)
     if data is None:
         return json.dumps({"error": f"Customer {customer_id} not found."})
     return _safe_json(data)
@@ -244,7 +314,8 @@ def get_customer_profile_tool(customer_id: str) -> str:
 def get_customer_clv_tool(customer_id: str) -> str:
     """Get customer lifetime value prediction and P(alive) from BG/NBD model.
     Args: customer_id (customer_unique_id string)."""
-    data = clv_service.get_customer_clv(customer_id)
+    key = f"clv_{customer_id}"
+    data = _cached_call(key, clv_service.get_customer_clv, customer_id)
     if data is None:
         return json.dumps({"error": f"No CLV data for customer {customer_id}."})
     return _safe_json(data)
@@ -254,7 +325,8 @@ def get_customer_clv_tool(customer_id: str) -> str:
 def get_customer_cluster_tool(customer_id: str) -> str:
     """Get which segment a customer belongs to (Champions, Loyal, At Risk, etc).
     Args: customer_id (customer_unique_id string)."""
-    data = cluster_service.get_customer_cluster(customer_id)
+    key = f"cluster_{customer_id}"
+    data = _cached_call(key, cluster_service.get_customer_cluster, customer_id)
     if data is None:
         return json.dumps({"error": f"No cluster data for customer {customer_id}."})
     return _safe_json(data)
@@ -264,7 +336,8 @@ def get_customer_cluster_tool(customer_id: str) -> str:
 def get_customer_recommendations_tool(customer_id: str) -> str:
     """Get personalized category cross-sell recommendations for a customer based on purchase history.
     Args: customer_id (customer_unique_id string)."""
-    return _safe_json(recommendation_service.get_customer_recommendations(customer_id, top_n=5))
+    key = f"recs_{customer_id}"
+    return _safe_json(_cached_call(key, recommendation_service.get_customer_recommendations, customer_id, top_n=5))
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -280,7 +353,7 @@ def _create_weekly_crew(report_id: str):
         backstory=(
             "Senior CRM analyst with deep expertise in customer lifecycle management "
             "for Brazilian e-commerce. You specialize in BG/NBD probabilistic models "
-            "and RFM-based segmentation. Currency: Brazilian Real (R$)."
+            "and RFM-based segmentation. Currency: Brazilian Real (R$)." + _GUARDRAIL
         ),
         tools=[
             get_clv_summary_tool,
@@ -302,7 +375,7 @@ def _create_weekly_crew(report_id: str):
         backstory=(
             "Revenue optimization specialist for marketplace businesses. "
             "Expert in pricing strategy, bundling, and cross-sell analytics. "
-            "You use FP-Growth association rules and lift metrics. Currency: R$."
+            "You use FP-Growth association rules and lift metrics. Currency: R$." + _GUARDRAIL
         ),
         tools=[
             get_top_category_bundles_tool,
@@ -325,7 +398,7 @@ def _create_weekly_crew(report_id: str):
         backstory=(
             "Operations analyst specializing in marketplace logistics and supply-side optimization "
             "in Brazil. Expert in delivery performance, seller concentration analysis, and category "
-            "trend detection. Currency: R$."
+            "trend detection. Currency: R$." + _GUARDRAIL
         ),
         tools=[
             get_delivery_by_state_tool,
@@ -348,7 +421,7 @@ def _create_weekly_crew(report_id: str):
         backstory=(
             "C-level strategy advisor who translates data insights into actionable business plans. "
             "You write concise executive summaries and prioritize actions by impact and effort. "
-            "Currency: Brazilian Real (R$)."
+            "Currency: Brazilian Real (R$)." + _GUARDRAIL
         ),
         tools=[],
         llm=LLM_MODEL,
@@ -507,9 +580,10 @@ def _create_weekly_crew(report_id: str):
             return
         report = _reports[report_id]
         agent_name = output.agent if hasattr(output, 'agent') else f"Agent {len(report['agents_done']) + 1}"
-        preview = str(output.raw)[:200] + "..." if len(str(output.raw)) > 200 else str(output.raw)
+        full_text = str(output.raw)
         report['agents_done'].append(str(agent_name))
-        report['agent_previews'][str(agent_name)] = preview
+        report['agent_previews'][str(agent_name)] = _summarize_preview(full_text, max_words=300)
+        report['agent_outputs'][str(agent_name)] = full_text
 
     crew = Crew(
         agents=[customer_analyst, revenue_strategist, operations_analyst, synthesizer],
@@ -530,7 +604,7 @@ def _create_customer_crew(report_id: str, customer_id: str):
         goal=f"Analyze customer {customer_id}'s health: P(alive), segment, purchase history, and lifetime value.",
         backstory=(
             "Senior CRM analyst specializing in individual customer lifecycle analysis. "
-            "Expert in BG/NBD probability models and RFM segmentation. Currency: R$."
+            "Expert in BG/NBD probability models and RFM segmentation. Currency: R$." + _GUARDRAIL
         ),
         tools=[
             get_customer_profile_tool,
@@ -549,7 +623,7 @@ def _create_customer_crew(report_id: str, customer_id: str):
         goal=f"Find the best product bundle offer for customer {customer_id} based on their purchase history and category preferences.",
         backstory=(
             "Revenue optimization specialist who creates personalized offers. "
-            "Expert in cross-sell analytics and bundle pricing. Currency: R$."
+            "Expert in cross-sell analytics and bundle pricing. Currency: R$." + _GUARDRAIL
         ),
         tools=[
             get_customer_recommendations_tool,
@@ -568,7 +642,7 @@ def _create_customer_crew(report_id: str, customer_id: str):
         goal=f"Determine the optimal retention strategy and maximum justified investment for customer {customer_id}.",
         backstory=(
             "Customer retention expert who designs personalized win-back campaigns. "
-            "Uses CLV predictions to calculate maximum discount budgets. Currency: R$."
+            "Uses CLV predictions to calculate maximum discount budgets. Currency: R$." + _GUARDRAIL
         ),
         tools=[
             get_customer_clv_tool,
@@ -587,7 +661,7 @@ def _create_customer_crew(report_id: str, customer_id: str):
         goal=f"Compile all findings into a clear Customer Action Card for customer {customer_id} with exactly 5 sections.",
         backstory=(
             "Executive advisor who creates actionable customer-level recommendations. "
-            "You compile analyst findings into a concise action card. Currency: R$."
+            "You compile analyst findings into a concise action card. Currency: R$." + _GUARDRAIL
         ),
         tools=[],
         llm=LLM_MODEL,
@@ -668,9 +742,10 @@ def _create_customer_crew(report_id: str, customer_id: str):
             return
         report = _reports[report_id]
         agent_name = output.agent if hasattr(output, 'agent') else f"Agent {len(report['agents_done']) + 1}"
-        preview = str(output.raw)[:200] + "..." if len(str(output.raw)) > 200 else str(output.raw)
+        full_text = str(output.raw)
         report['agents_done'].append(str(agent_name))
-        report['agent_previews'][str(agent_name)] = preview
+        report['agent_previews'][str(agent_name)] = _summarize_preview(full_text, max_words=300)
+        report['agent_outputs'][str(agent_name)] = full_text
 
     crew = Crew(
         agents=[customer_analyst, revenue_strategist, retention_specialist, personal_advisor],
@@ -738,6 +813,7 @@ def _parse_structured_report(raw_text):
 def _run_weekly_crew(report_id):
     """Execute the weekly strategy crew and update status."""
     try:
+        _clear_tool_cache()
         crew = _create_weekly_crew(report_id)
         result = crew.kickoff()
         raw_text = str(result.raw) if hasattr(result, 'raw') else str(result)
@@ -780,6 +856,7 @@ def generate_customer_report(customer_id):
 def _run_customer_crew(report_id, customer_id):
     """Execute the customer deep-dive crew and update status."""
     try:
+        _clear_tool_cache()
         crew = _create_customer_crew(report_id, customer_id)
         result = crew.kickoff()
         _reports[report_id]['status'] = 'complete'
@@ -803,6 +880,7 @@ def get_status(report_id):
         'mode': report.get('mode', 'weekly'),
         'agents_done': report['agents_done'],
         'agent_previews': report['agent_previews'],
+        'agent_outputs': report.get('agent_outputs', {}),
         'final_report': report.get('final_report'),
         'structured_report': report.get('structured_report'),
         'error': report.get('error'),
@@ -840,6 +918,7 @@ def _format_report_output(report_id, report, mode):
         'customer_id': report.get('customer_id'),
         'agents_done': report.get('agents_done', []),
         'agent_previews': report.get('agent_previews', {}),
+        'agent_outputs': report.get('agent_outputs', {}),
     }
 
 

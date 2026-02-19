@@ -189,8 +189,8 @@ function formatMessage(text) {
     // Clean up empty paragraphs
     text = text.replace(/<p>\s*<\/p>/g, '');
 
-    // Highlight R$ amounts
-    text = text.replace(/R\$([\d,]+\.?\d*)/g, '<span class="currency">R$$1</span>');
+    // Highlight R$ amounts — use R$$$ which is literal "$" + "$1" backreference
+    text = text.replace(/R\$([\d,]+\.?\d*)/g, '<span class="currency">R$$$1</span>');
 
     return text;
 }

@@ -157,6 +157,10 @@
                 <div class="agent-detail-card">
                     <div class="agent-detail-name">{{ agent_name }}</div>
                     <div class="agent-detail-preview">{{ preview }}</div>
+                    {% if latest_weekly.agent_outputs and latest_weekly.agent_outputs.get(agent_name, '') != preview %}
+                    <button class="toggle-full-btn" onclick="toggleFullOutput(this)">Show Full Analysis</button>
+                    <div class="agent-full-output" style="display:none">{{ latest_weekly.agent_outputs[agent_name] }}</div>
+                    {% endif %}
                 </div>
                 {% endfor %}
                 {% endif %}
@@ -300,6 +304,10 @@
             <div class="agent-detail-card">
                 <div class="agent-detail-name">{{ agent_name }}</div>
                 <div class="agent-detail-preview">{{ preview }}</div>
+                {% if latest_customer.agent_outputs and latest_customer.agent_outputs.get(agent_name, '') != preview %}
+                <button class="toggle-full-btn" onclick="toggleFullOutput(this)">Show Full Analysis</button>
+                <div class="agent-full-output" style="display:none">{{ latest_customer.agent_outputs[agent_name] }}</div>
+                {% endif %}
             </div>
             {% endfor %}
             {% endif %}
@@ -767,12 +775,19 @@ function showReport(mode, status) {
     var detailsDiv = document.getElementById(mode + '-agent-details');
     detailsDiv.innerHTML = '';
     if (status.agents_done && status.agent_previews) {
+        var fullOutputs = status.agent_outputs || {};
         status.agents_done.forEach(function(name) {
             var preview = status.agent_previews[name] || '';
+            var fullOutput = fullOutputs[name] || '';
             var card = document.createElement('div');
             card.className = 'agent-detail-card';
-            card.innerHTML = '<div class="agent-detail-name">' + escapeHtml(name) + '</div>' +
-                             '<div class="agent-detail-preview">' + formatReport(preview) + '</div>';
+            var html = '<div class="agent-detail-name">' + escapeHtml(name) + '</div>' +
+                       '<div class="agent-detail-preview">' + formatReport(preview) + '</div>';
+            if (fullOutput && fullOutput !== preview) {
+                html += '<button class="toggle-full-btn" onclick="toggleFullOutput(this)">Show Full Analysis</button>' +
+                        '<div class="agent-full-output" style="display:none">' + formatReport(fullOutput) + '</div>';
+            }
+            card.innerHTML = html;
             detailsDiv.appendChild(card);
         });
     }
@@ -786,7 +801,7 @@ function showError(mode, errorMsg) {
     if (existing) existing.remove();
     var errDiv = document.createElement('div');
     errDiv.className = 'error-msg';
-    errDiv.textContent = 'Error: ' + (errorMsg || 'Unknown error. Please check your ANTHROPIC_API_KEY.');
+    errDiv.textContent = 'Error: ' + (errorMsg || 'Unknown error. Please check your OPENAI_API_KEY.');
     welcomeEl.insertBefore(errDiv, welcomeEl.firstChild);
 }
 
@@ -824,6 +839,43 @@ function toggleAgentDetails(mode) {
     }
 }
 
-// No auto-render on page load — user chooses "Load Last Report" or "Generate New"
+function toggleFullOutput(btn) {
+    var card = btn.closest('.agent-detail-card');
+    if (!card) return;
+    var fullDiv = card.querySelector('.agent-full-output');
+    var previewDiv = card.querySelector('.agent-detail-preview');
+    if (!fullDiv || !previewDiv) return;
+    if (fullDiv.style.display === 'none') {
+        fullDiv.style.display = 'block';
+        previewDiv.style.display = 'none';
+        btn.textContent = 'Show Summary';
+    } else {
+        fullDiv.style.display = 'none';
+        previewDiv.style.display = 'block';
+        btn.textContent = 'Show Full Analysis';
+    }
+}
+
+// ── Render cached report on page load ───────────────────────────
+(function() {
+    var weeklyContent = document.getElementById('weekly-report-content');
+    if (weeklyContent) {
+        if (cachedStructuredReport && cachedStructuredReport.executive_summary) {
+            weeklyContent.innerHTML = renderStructuredReport(cachedStructuredReport);
+        } else if (weeklyContent.textContent.trim()) {
+            // Try parsing the raw text as JSON
+            var parsed = tryParseStructuredReport(weeklyContent.textContent);
+            if (parsed && parsed.executive_summary) {
+                weeklyContent.innerHTML = renderStructuredReport(parsed);
+            } else {
+                weeklyContent.innerHTML = '<div class="report-content">' + formatReport(weeklyContent.textContent) + '</div>';
+            }
+        }
+    }
+    var customerContent = document.getElementById('customer-report-content');
+    if (customerContent && customerContent.textContent.trim() && !customerContent.querySelector('h2')) {
+        customerContent.innerHTML = formatReport(customerContent.textContent);
+    }
+})();
 </script>
 {% endblock %}

@@ -9,9 +9,8 @@ chat_bp = Blueprint("chat", __name__)
 
 @chat_bp.route("/chat")
 def chat_page():
-    """Render the chat interface."""
-    if "chat_session_id" not in session:
-        session["chat_session_id"] = str(uuid.uuid4())
+    """Render the chat interface — always start a fresh session."""
+    session["chat_session_id"] = str(uuid.uuid4())
     return render_template("chat.html")
 
 

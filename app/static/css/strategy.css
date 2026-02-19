@@ -493,6 +493,34 @@
 .agent-detail-preview strong { color: var(--text-primary); }
 .agent-detail-preview .money { color: var(--success); font-weight: 700; }
 
+.toggle-full-btn {
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--primary);
+    background: var(--primary-10);
+    border: 1px solid rgba(59,130,246,0.2);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.toggle-full-btn:hover {
+    background: rgba(59,130,246,0.2);
+}
+
+.agent-full-output {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(148,163,184,0.1);
+}
+.agent-full-output strong { color: var(--text-primary); }
+.agent-full-output .money { color: var(--success); font-weight: 700; }
+
 
 /* ═══════════════════════════════════════════════════════════════ */
 /* STRUCTURED REPORT — Visual Card Components (sr-* namespace)   */

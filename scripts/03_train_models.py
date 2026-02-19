@@ -44,9 +44,14 @@ def train_clustering():
         results.append({'k': k, 'silhouette': sil, 'inertia': inertia})
         print(f'    K={k}: silhouette={sil:.4f}, inertia={inertia:.0f}')
 
-    best = max(results, key=lambda x: x['silhouette'])
-    best_k = best['k']
-    print(f'  Best K: {best_k} (silhouette={best["silhouette"]:.4f})')
+    # Print silhouette results for reference
+    best_sil = max(results, key=lambda x: x['silhouette'])
+    print(f'  Best silhouette at K={best_sil["k"]} ({best_sil["silhouette"]:.4f})')
+
+    # Use K=5 for meaningful business segmentation across all customers
+    best_k = 5
+    sil_at_k = next(r['silhouette'] for r in results if r['k'] == best_k)
+    print(f'  Using K={best_k} (silhouette={sil_at_k:.4f}) for business segmentation')
 
     final_km = KMeans(n_clusters=best_k, random_state=42, n_init=10)
     rfm['cluster'] = final_km.fit_predict(scaled)
@@ -59,10 +64,44 @@ def train_clustering():
     ).round(2)
 
     cluster_profiles = cluster_profiles.sort_values('avg_monetary', ascending=False)
-    name_pool = ['Champions', 'Loyal', 'Potential Loyal', 'At Risk', 'Hibernating', 'New', 'About to Sleep', 'Lost']
+
+    # Compute percentile thresholds from the full dataset for naming
+    rec_p33 = rfm['recency'].quantile(0.33)
+    rec_p66 = rfm['recency'].quantile(0.66)
+    mon_median = rfm['monetary'].median()
+    mon_p75 = rfm['monetary'].quantile(0.75)
+
+    # Smart naming based on cluster characteristics
     cluster_names = {}
-    for i, (cluster_id, _) in enumerate(cluster_profiles.iterrows()):
-        cluster_names[cluster_id] = name_pool[min(i, len(name_pool) - 1)]
+    used_names = set()
+    for cluster_id, row in cluster_profiles.iterrows():
+        avg_freq = row['avg_frequency']
+        avg_rec = row['avg_recency']
+        avg_mon = row['avg_monetary']
+
+        if avg_freq > 1.5:
+            name = 'Champions'
+        elif avg_freq > 1.1:
+            name = 'Loyal' if avg_rec <= rec_p66 else 'At Risk'
+        elif avg_mon >= mon_p75:
+            name = 'Big Spenders'
+        elif avg_rec <= rec_p33:
+            name = 'Recent Customers'
+        elif avg_rec <= rec_p66:
+            name = 'Promising'
+        elif avg_rec > rec_p66 and avg_mon < mon_median:
+            name = 'Hibernating'
+        else:
+            name = 'Need Attention'
+
+        # Ensure unique names — append recency qualifier if conflict
+        if name in used_names:
+            if avg_rec > rec_p66:
+                name = 'Hibernating' if name != 'Hibernating' else 'Lost'
+            else:
+                name = 'About to Sleep'
+        used_names.add(name)
+        cluster_names[cluster_id] = name
 
     cluster_profiles['name'] = cluster_profiles.index.map(cluster_names)
     print(f'\n  Cluster Profiles:')
@@ -74,10 +113,10 @@ def train_clustering():
         'cluster_names': cluster_names,
         'cluster_profiles': cluster_profiles,
         'best_k': best_k,
-        'silhouette_score': best['silhouette'],
+        'silhouette_score': sil_at_k,
     }
     joblib.dump(model_bundle, os.path.join(MODEL_DIR, 'cluster_model.pkl'))
-    print(f'\n  Saved cluster_model.pkl (K={best_k}, silhouette={best["silhouette"]:.4f})')
+    print(f'\n  Saved cluster_model.pkl (K={best_k}, silhouette={sil_at_k:.4f})')
 
     return model_bundle
 
@@ -244,8 +283,10 @@ def train_clv():
     """)
     print(f'  Transactions loaded: {len(transactions):,}')
 
-    observation_end = pd.to_datetime(transactions['date']).max()
-    print(f'  Observation period ends: {observation_end}')
+    max_date = pd.to_datetime(transactions['date']).max()
+    observation_end = pd.Timestamp(year=max_date.year, month=12, day=31)
+    print(f'  Max transaction date: {max_date}')
+    print(f'  Observation period ends (year-end): {observation_end}')
 
     rfm_data = summary_data_from_transaction_data(
         transactions,

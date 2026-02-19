@@ -41,32 +41,30 @@ def build_rfm_features():
     """)
     print(f'  Total customers: {len(df):,}')
 
-    # Filter to repeat customers only (orders_count >= 2)
-    repeat = df[df['orders_count'] >= 2].copy()
-    print(f'  Repeat customers (2+ orders): {len(repeat):,} ({100*len(repeat)/len(df):.1f}%)')
+    repeat_count = len(df[df['orders_count'] >= 2])
+    onetime_count = len(df[df['orders_count'] == 1])
+    print(f'  Repeat customers (2+ orders): {repeat_count:,} ({100*repeat_count/len(df):.1f}%)')
+    print(f'  One-time customers (1 order): {onetime_count:,} ({100*onetime_count/len(df):.1f}%)')
 
-    # Build RFM columns
-    rfm = repeat[['customer_unique_id', 'days_since_last_purchase', 'orders_count', 'total_spend']].copy()
+    # Build RFM columns for ALL customers (including one-time buyers)
+    rfm = df[['customer_unique_id', 'days_since_last_purchase', 'orders_count', 'total_spend']].copy()
     rfm.columns = ['customer_unique_id', 'recency', 'frequency', 'monetary']
 
     # Remove any rows with NaN
     rfm = rfm.dropna()
     print(f'  RFM rows after dropna: {len(rfm):,}')
 
-    print(f'\n  RFM Summary:')
+    print(f'\n  RFM Summary (all customers):')
     print(rfm[['recency', 'frequency', 'monetary']].describe().round(2).to_string())
 
-    # Save
+    # Save — now includes ALL customers for clustering
     rfm.to_pickle(os.path.join(OUTPUT_DIR, 'rfm_features.pkl'))
     rfm.to_csv(os.path.join(OUTPUT_DIR, 'rfm_features.csv'), index=False)
-    print(f'  Saved rfm_features.pkl ({len(rfm):,} rows)')
+    print(f'  Saved rfm_features.pkl ({len(rfm):,} rows — all customers)')
 
-    # Also save ALL customers for cluster assignment later
-    all_rfm = df[['customer_unique_id', 'days_since_last_purchase', 'orders_count', 'total_spend']].copy()
-    all_rfm.columns = ['customer_unique_id', 'recency', 'frequency', 'monetary']
-    all_rfm = all_rfm.dropna()
-    all_rfm.to_pickle(os.path.join(OUTPUT_DIR, 'all_customers_rfm.pkl'))
-    print(f'  Saved all_customers_rfm.pkl ({len(all_rfm):,} rows)')
+    # Also save as all_customers_rfm for backward compatibility
+    rfm.to_pickle(os.path.join(OUTPUT_DIR, 'all_customers_rfm.pkl'))
+    print(f'  Saved all_customers_rfm.pkl ({len(rfm):,} rows)')
 
     return rfm
 
@@ -205,8 +203,10 @@ def build_clv_features():
     """)
     print(f'  Total delivered orders: {len(df):,}')
 
-    observation_end = pd.to_datetime(df['purchase_ts']).max()
-    print(f'  Observation period ends: {observation_end}')
+    max_date = pd.to_datetime(df['purchase_ts']).max()
+    observation_end = pd.Timestamp(year=max_date.year, month=12, day=31, tz=max_date.tz)
+    print(f'  Max transaction date: {max_date}')
+    print(f'  Observation period ends (year-end): {observation_end}')
 
     customer_orders = df.groupby('customer_unique_id').agg(
         first_purchase=('purchase_ts', 'min'),

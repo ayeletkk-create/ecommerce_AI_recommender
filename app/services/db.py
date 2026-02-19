@@ -34,3 +34,19 @@ def query_df(sql, params=None):
         return df
     finally:
         release_connection(conn)
+
+
+def query_df_readonly(sql, params=None):
+    """Execute a SELECT query inside a READ ONLY transaction.
+
+    Use this for AI-generated SQL to prevent any data modification
+    even if the keyword blocklist is bypassed."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SET TRANSACTION READ ONLY")
+        df = pd.read_sql_query(sql, conn, params=params)
+        conn.rollback()
+        return df
+    finally:
+        release_connection(conn)

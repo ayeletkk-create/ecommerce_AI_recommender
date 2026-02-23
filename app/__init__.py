@@ -35,6 +35,7 @@ def create_app():
     from app.routes.actions import actions_bp
     from app.routes.simulator import simulator_bp
     from app.routes.strategy import strategy_bp
+    from app.routes.health import health_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(products_bp)
@@ -45,5 +46,6 @@ def create_app():
     app.register_blueprint(simulator_bp)
     app.register_blueprint(strategy_bp)
     app.register_blueprint(chat_bp)
+    app.register_blueprint(health_bp)
 
     return app

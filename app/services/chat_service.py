@@ -1,12 +1,38 @@
-"""Chat Service — OpenAI API integration with tool use for business advisor chat."""
+"""Chat Service — OpenAI/Anthropic API integration with tool use for business advisor chat."""
 
 import os
 import json
 import re
-from openai import OpenAI
 import pandas as pd
 from app.services import marketplace_service, recommendation_service, clv_service, cluster_service
 from app.services.db import query_df, query_df_readonly
+
+# ---------------------------------------------------------------------------
+# API Provider Detection
+# ---------------------------------------------------------------------------
+def _get_api_provider():
+    """Detect which API provider to use based on available keys."""
+    if os.environ.get("OPENAI_API_KEY") or os.environ.get("OPENAI_KEY"):
+        return "openai"
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return "anthropic"
+    return None
+
+def _get_openai_client():
+    """Get OpenAI client if key is available."""
+    api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("OPENAI_KEY")
+    if not api_key:
+        return None
+    from openai import OpenAI
+    return OpenAI(api_key=api_key)
+
+def _get_anthropic_client():
+    """Get Anthropic client if key is available."""
+    api_key = os.environ.get("ANTHROPIC_API_KEY")
+    if not api_key:
+        return None
+    import anthropic
+    return anthropic.Anthropic(api_key=api_key)
 
 # ---------------------------------------------------------------------------
 # Tool definitions — OpenAI function calling format
@@ -257,6 +283,24 @@ TOOLS = [
 ]
 
 # ---------------------------------------------------------------------------
+# Convert OpenAI tools to Anthropic format
+# ---------------------------------------------------------------------------
+def _convert_tools_to_anthropic(openai_tools):
+    """Convert OpenAI function calling format to Anthropic tool format."""
+    anthropic_tools = []
+    for tool in openai_tools:
+        if tool.get("type") == "function":
+            fn = tool["function"]
+            anthropic_tools.append({
+                "name": fn["name"],
+                "description": fn["description"],
+                "input_schema": fn.get("parameters", {"type": "object", "properties": {}, "required": []}),
+            })
+    return anthropic_tools
+
+TOOLS_ANTHROPIC = _convert_tools_to_anthropic(TOOLS)
+
+# ---------------------------------------------------------------------------
 # System prompt — primes the AI as a business advisor
 # ---------------------------------------------------------------------------
 SYSTEM_PROMPT = """You are an expert e-commerce business advisor analyzing a Brazilian online marketplace (Olist dataset, data through August 2018, analysis reference date: December 31, 2018).
@@ -502,24 +546,34 @@ A: SELECT c.customer_state, ROUND(AVG(o.order_total)::numeric, 2) AS aov, COUNT(
 
 def _run_sql_agent(question):
     """Use a focused LLM call to generate SQL from a natural language question, then execute it."""
-    api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("OPENAI_KEY")
-    if not api_key:
-        return {"error": "API key not configured."}
-
-    client = OpenAI(api_key=api_key)
+    provider = _get_api_provider()
+    if not provider:
+        return {"error": "No API key configured. Set OPENAI_API_KEY or ANTHROPIC_API_KEY."}
 
     try:
         # Step 1: Generate SQL from the question
-        response = client.chat.completions.create(
-            model="gpt-4o",
-            max_tokens=500,
-            temperature=0,
-            messages=[
-                {"role": "system", "content": _SQL_AGENT_PROMPT},
-                {"role": "user", "content": question},
-            ],
-        )
-        sql = response.choices[0].message.content.strip()
+        if provider == "openai":
+            client = _get_openai_client()
+            response = client.chat.completions.create(
+                model="gpt-4o",
+                max_tokens=500,
+                temperature=0,
+                messages=[
+                    {"role": "system", "content": _SQL_AGENT_PROMPT},
+                    {"role": "user", "content": question},
+                ],
+            )
+            sql = response.choices[0].message.content.strip()
+        else:  # anthropic
+            client = _get_anthropic_client()
+            response = client.messages.create(
+                model="claude-sonnet-4-20250514",
+                max_tokens=500,
+                temperature=0,
+                system=_SQL_AGENT_PROMPT,
+                messages=[{"role": "user", "content": question}],
+            )
+            sql = response.content[0].text.strip()
 
         # Clean up: remove markdown code blocks if present
         if sql.startswith("```"):
@@ -548,18 +602,33 @@ def _run_sql_agent(question):
             df = query_df_readonly(sql)
         except Exception as exec_err:
             # Step 2b: Retry — tell the agent what went wrong so it fixes the SQL
-            retry_response = client.chat.completions.create(
-                model="gpt-4o",
-                max_tokens=500,
-                temperature=0.3,
-                messages=[
-                    {"role": "system", "content": _SQL_AGENT_PROMPT},
-                    {"role": "user", "content": question},
-                    {"role": "assistant", "content": sql},
-                    {"role": "user", "content": f"That query failed with error: {exec_err}\nFix the SQL and output ONLY the corrected query."},
-                ],
-            )
-            sql = retry_response.choices[0].message.content.strip()
+            if provider == "openai":
+                retry_response = client.chat.completions.create(
+                    model="gpt-4o",
+                    max_tokens=500,
+                    temperature=0.3,
+                    messages=[
+                        {"role": "system", "content": _SQL_AGENT_PROMPT},
+                        {"role": "user", "content": question},
+                        {"role": "assistant", "content": sql},
+                        {"role": "user", "content": f"That query failed with error: {exec_err}\nFix the SQL and output ONLY the corrected query."},
+                    ],
+                )
+                sql = retry_response.choices[0].message.content.strip()
+            else:  # anthropic
+                retry_response = client.messages.create(
+                    model="claude-sonnet-4-20250514",
+                    max_tokens=500,
+                    temperature=0.3,
+                    system=_SQL_AGENT_PROMPT,
+                    messages=[
+                        {"role": "user", "content": question},
+                        {"role": "assistant", "content": sql},
+                        {"role": "user", "content": f"That query failed with error: {exec_err}\nFix the SQL and output ONLY the corrected query."},
+                    ],
+                )
+                sql = retry_response.content[0].text.strip()
+
             if sql.startswith("```"):
                 sql = re.sub(r'^```(?:sql)?\s*', '', sql)
                 sql = re.sub(r'\s*```$', '', sql)
@@ -917,23 +986,9 @@ def clear_session(session_id: str):
 # Main chat function
 # ---------------------------------------------------------------------------
 
-def send_message(user_message: str, conversation_history: list | None = None) -> dict:
-    """Send a user message to OpenAI, handle tool use loop, return response.
-
-    Returns dict with keys: response, conversation_history, tokens_used.
-    """
-    api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("OPENAI_KEY")
-    if not api_key:
-        return {
-            "response": "Chat is not configured. Please set OPENAI_KEY in your .env file.",
-            "conversation_history": conversation_history or [],
-            "tokens_used": 0,
-        }
-
-    client = OpenAI(api_key=api_key)
-
-    if conversation_history is None:
-        conversation_history = []
+def _send_message_openai(user_message: str, conversation_history: list) -> dict:
+    """Send message using OpenAI API."""
+    client = _get_openai_client()
 
     # Build messages with system prompt
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -947,12 +1002,11 @@ def send_message(user_message: str, conversation_history: list | None = None) ->
     total_tokens = 0
     max_iterations = 5
 
-    for _ in range(max_iterations):
+    for iteration in range(max_iterations):
         try:
             # First iteration: force tool use so the LLM fetches data
             # before answering. Subsequent iterations: let it decide
-            # (it may call more tools or produce the final answer).
-            tc = "required" if _ == 0 else "auto"
+            tc = "required" if iteration == 0 else "auto"
             response = client.chat.completions.create(
                 model="gpt-4o",
                 max_tokens=4000,
@@ -1039,3 +1093,150 @@ def send_message(user_message: str, conversation_history: list | None = None) ->
         "conversation_history": session_history,
         "tokens_used": total_tokens,
     }
+
+
+def _send_message_anthropic(user_message: str, conversation_history: list) -> dict:
+    """Send message using Anthropic API."""
+    client = _get_anthropic_client()
+
+    # Build messages (Anthropic uses system separately)
+    messages = list(conversation_history)
+    messages.append({"role": "user", "content": user_message})
+
+    # Track for session saving
+    session_history = list(conversation_history)
+    session_history.append({"role": "user", "content": user_message})
+
+    total_tokens = 0
+    max_iterations = 8
+    # Track tool calls to detect infinite loops
+    tool_cache: dict[tuple, str] = {}
+
+    for iteration in range(max_iterations):
+        try:
+            # First iteration: force tool use, then auto
+            tc = {"type": "any"} if iteration == 0 else {"type": "auto"}
+            response = client.messages.create(
+                model="claude-sonnet-4-20250514",
+                max_tokens=4000,
+                temperature=0.3,
+                system=SYSTEM_PROMPT,
+                tools=TOOLS_ANTHROPIC,
+                tool_choice=tc,
+                messages=messages,
+            )
+        except Exception as e:
+            error_msg = str(e)
+            if "auth" in error_msg.lower() or "api key" in error_msg.lower():
+                return {
+                    "response": "Invalid API key. Please check your ANTHROPIC_API_KEY in the .env file.",
+                    "conversation_history": session_history,
+                    "tokens_used": 0,
+                }
+            if "insufficient" in error_msg.lower() or "credit" in error_msg.lower():
+                return {
+                    "response": "The Anthropic API account has insufficient credits. Please add credits at console.anthropic.com.",
+                    "conversation_history": session_history,
+                    "tokens_used": 0,
+                }
+            return {
+                "response": f"AI service temporarily unavailable. Please try again in a moment. ({e})",
+                "conversation_history": session_history,
+                "tokens_used": 0,
+            }
+
+        # Track token usage
+        if response.usage:
+            total_tokens += response.usage.input_tokens + response.usage.output_tokens
+
+        # Extract text and tool use from response
+        text_content = ""
+        tool_uses = []
+        for block in response.content:
+            if block.type == "text":
+                text_content += block.text
+            elif block.type == "tool_use":
+                tool_uses.append(block)
+
+        # Build assistant message for history
+        assistant_dict = {"role": "assistant", "content": text_content}
+        messages.append({"role": "assistant", "content": response.content})
+        session_history.append(assistant_dict)
+
+        # Done — end_turn or no tool calls
+        if response.stop_reason == "end_turn" or not tool_uses:
+            return {
+                "response": text_content,
+                "conversation_history": session_history,
+                "tokens_used": total_tokens,
+            }
+
+        # Tool use — execute tools (with loop detection)
+        if tool_uses:
+            tool_results = []
+            all_cached = True
+            for block in tool_uses:
+                cache_key = (block.name, json.dumps(block.input, sort_keys=True))
+                if cache_key in tool_cache:
+                    tool_results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": tool_cache[cache_key],
+                    })
+                else:
+                    all_cached = False
+                    result = execute_tool(block.name, block.input)
+                    result_str = json.dumps(result, default=str)
+                    tool_cache[cache_key] = result_str
+                    tool_results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": result_str,
+                    })
+
+            messages.append({"role": "user", "content": tool_results})
+
+            # If ALL tools were cached, force the model to answer
+            if all_cached:
+                messages.append({
+                    "role": "user",
+                    "content": "You already have all the data you need from previous tool calls. Please provide your analysis and answer now.",
+                })
+            continue
+
+    # Max iterations exhausted — try to extract partial text
+    if text_content.strip():
+        return {
+            "response": text_content,
+            "conversation_history": session_history,
+            "tokens_used": total_tokens,
+        }
+
+    return {
+        "response": "I needed too many data lookups to answer this question. Could you try rephrasing it more specifically?",
+        "conversation_history": session_history,
+        "tokens_used": total_tokens,
+    }
+
+
+def send_message(user_message: str, conversation_history: list | None = None) -> dict:
+    """Send a user message, handle tool use loop, return response.
+
+    Automatically selects OpenAI or Anthropic based on available API keys.
+    Returns dict with keys: response, conversation_history, tokens_used.
+    """
+    provider = _get_api_provider()
+    if not provider:
+        return {
+            "response": "Chat is not configured. Please set OPENAI_API_KEY or ANTHROPIC_API_KEY in your .env file.",
+            "conversation_history": conversation_history or [],
+            "tokens_used": 0,
+        }
+
+    if conversation_history is None:
+        conversation_history = []
+
+    if provider == "openai":
+        return _send_message_openai(user_message, conversation_history)
+    else:
+        return _send_message_anthropic(user_message, conversation_history)

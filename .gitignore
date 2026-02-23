@@ -206,9 +206,9 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# ML Models (trained locally, too large for git)
-models/*.pkl
-models/*.joblib
+# ML Models (now tracked for Railway deployment)
+# models/*.pkl
+# models/*.joblib
 
 # Data files
 olist files/
